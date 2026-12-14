@@ -12,6 +12,8 @@
     title: ".se-documentTitle .se-text-paragraph, .se-title-text .se-text-paragraph, .se-documentTitle [contenteditable]",
     bodyParagraph: ".se-component.se-text .se-text-paragraph",
     imageComponent: ".se-component.se-image, .se-component.se-imageStrip, .se-image-resource",
+    // 주소를 붙여넣으면 에디터가 만드는 "링크 미리보기" 카드
+    linkCard: ".se-component.se-oglink, .se-module-oglink",
     // 처음 열 때 뜨는 "작성 중인 글" 팝업의 취소, 도움말 닫기
     dismiss: ".se-popup-button-cancel, .se-help-panel-close-button, button.se-help-close, .se-popup-close-button",
   }
@@ -130,6 +132,42 @@
     return document.querySelectorAll(SELECTORS.imageComponent).length
   }
 
+  function linkCardCount() {
+    return document.querySelectorAll(SELECTORS.linkCard).length
+  }
+
+  /** 입력용 iframe 에 키를 보낸다 (Enter 로 주소 → 링크 카드 변환을 부르기 위함) */
+  function pressKey(key, code, keyCode) {
+    const buffer = focusBuffer()
+    if (!buffer) return false
+    const opts = { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }
+    buffer.target.dispatchEvent(new KeyboardEvent("keydown", opts))
+    buffer.target.dispatchEvent(new KeyboardEvent("keypress", opts))
+    buffer.target.dispatchEvent(new KeyboardEvent("keyup", opts))
+    return true
+  }
+
+  /**
+   * 상품 주소를 "링크 미리보기" 카드로 넣는다.
+   * SmartEditor ONE 은 주소만 담긴 텍스트를 붙여넣으면 OG 정보를 불러와 카드로 바꾼다.
+   * 카드가 안 생기면 Enter 로 한 번 더 시도하고, 그래도 안 되면 주소 글자(자동 링크)로 남긴다.
+   */
+  async function insertLinkCard(url) {
+    const before = linkCardCount()
+    const textBefore = bodyTextLength()
+    paste({ text: url })
+    if (await waitFor(() => linkCardCount() > before, 8000, 400)) return "card"
+
+    if (bodyTextLength() <= textBefore) {
+      await focusBodyEnd()
+      insertText(url)
+      await sleep(400)
+    }
+    pressKey("Enter", "Enter", 13)
+    if (await waitFor(() => linkCardCount() > before, 8000, 400)) return "card"
+    return bodyTextLength() > textBefore ? "text" : "failed"
+  }
+
   async function dataUrlToFile(dataUrl, fileName) {
     const blob = await (await fetch(dataUrl)).blob()
     return new File([blob], fileName, { type: blob.type || "image/png" })
@@ -194,6 +232,8 @@
     let images = 0
     let failedImages = 0
     let failedText = 0
+    let plainLinks = 0
+    let failedLinks = 0
     for (const block of payload.blocks) {
       if (!(await focusBodyEnd())) return { ok: false, message: "본문 칸을 찾지 못했어요." }
       if (block.type === "html") {
@@ -207,6 +247,12 @@
           await sleep(600)
           if (bodyTextLength() <= before) failedText += 1
         }
+      } else if (block.type === "link" && block.url) {
+        const result = await insertLinkCard(block.url)
+        if (result === "text") plainLinks += 1
+        else if (result === "failed") failedLinks += 1
+        // 카드가 OG 정보를 다 불러올 때까지 잠시 둔다
+        await sleep(1000)
       } else if (block.type === "image" && block.dataUrl) {
         const file = await dataUrlToFile(block.dataUrl, block.fileName)
         const before = imageCount()
@@ -221,12 +267,14 @@
     }
 
     const expectedImages = payload.blocks.filter((b) => b.type === "image").length
-    const textBlocks = payload.blocks.length - expectedImages
+    const textBlocks = payload.blocks.filter((b) => b.type === "html").length
     if (failedText === textBlocks && textBlocks > 0) {
       return { ok: false, message: "제목은 넣었지만 본문을 넣지 못했어요. 미리보기의 '본문 복사'로 붙여 넣어 주세요." }
     }
     const warnings = []
     if (failedText) warnings.push(`본문 ${textBlocks}덩어리 중 ${failedText}개를 넣지 못했어요.`)
+    if (plainLinks) warnings.push(`상품 링크 ${plainLinks}개는 미리보기 카드 대신 주소로 들어갔어요.`)
+    if (failedLinks) warnings.push(`상품 링크 ${failedLinks}개를 넣지 못했어요.`)
     if (failedImages) warnings.push(`사진 ${expectedImages}장 중 ${failedImages}장을 넣지 못했어요. 미리보기에서 받아 직접 올려 주세요.`)
     return { ok: true, images, expectedImages, message: warnings.join(" ") || null }
   }

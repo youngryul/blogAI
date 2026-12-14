@@ -189,16 +189,27 @@ export function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;")
 }
 
+/**
+ * 빈 문단 — SmartEditor 는 붙여넣은 <p> 의 margin 을 버리므로,
+ * 단락 사이에 실제 빈 줄을 넣어야 발행된 글에서 간격이 생긴다.
+ */
+const SPACER = "<p>&nbsp;</p>"
+
+/** HTML 덩어리들 사이에 빈 문단을 끼워 합친다 */
+function joinWithSpacer(parts: string[]): string {
+  return parts.filter(Boolean).join(`\n${SPACER}\n`)
+}
+
 function paragraphsToHtml(text: string): string {
-  return splitParagraphs(text)
-    .map((paragraph) => {
+  return joinWithSpacer(
+    splitParagraphs(text).map((paragraph) => {
       const lines = paragraph.split("\n")
       if (lines.every((l) => /^[-•]\s+/.test(l.trim()))) {
         return `<ul>${lines.map((l) => `<li>${escapeHtml(l.trim().replace(/^[-•]\s+/, ""))}</li>`).join("")}</ul>`
       }
       return `<p>${lines.map(escapeHtml).join("<br>")}</p>`
-    })
-    .join("\n")
+    }),
+  )
 }
 
 export function toHtmlBody(final: FinalContent, options: CopyOptions = {}): string {
@@ -228,7 +239,7 @@ export function toHtmlBody(final: FinalContent, options: CopyOptions = {}): stri
 
   if (final.conclusion) html.push(paragraphsToHtml(final.conclusion))
   if (final.disclosure && final.disclosurePosition === "bottom") html.push(disclosureHtml)
-  return html.join("\n")
+  return joinWithSpacer(html)
 }
 
 export function toHtmlAll(final: FinalContent, options: CopyOptions = {}): string {
@@ -240,17 +251,20 @@ export function toHtmlAll(final: FinalContent, options: CopyOptions = {}): strin
 // ---------------------------------------------------------------------------
 // 블로그 에디터 자동 입력용 블록 — 확장 프로그램이 순서대로 붙여넣는다.
 // SmartEditor 는 HTML 속 외부 <img> 를 잘 받지 않으므로 이미지는 별도 블록(파일 업로드)으로 나눈다.
+// 상품 링크도 별도 블록: 주소만 텍스트로 붙여넣으면 에디터가 "링크 미리보기(OG 카드)"로 바꿔 준다.
 // ---------------------------------------------------------------------------
 export type EditorBlock =
   | { type: "html"; html: string; text: string }
   | { type: "image"; url: string; alt: string; fileName: string }
+  | { type: "link"; url: string; label: string }
 
 export function toEditorBlocks(final: FinalContent): EditorBlock[] {
   const blocks: EditorBlock[] = []
   let html: string[] = []
   let text: string[] = []
   const flush = () => {
-    if (html.length) blocks.push({ type: "html", html: html.join("\n"), text: text.join("\n\n") })
+    // 덩어리 끝에도 빈 문단을 둬서 다음 사진·링크 카드와 붙지 않게 한다
+    if (html.length) blocks.push({ type: "html", html: `${joinWithSpacer(html)}\n${SPACER}`, text: text.join("\n\n") })
     html = []
     text = []
   }
@@ -274,10 +288,9 @@ export function toEditorBlocks(final: FinalContent): EditorBlock[] {
     }
     add(paragraphsToHtml(section.body), section.body)
     if (section.cta) {
-      add(
-        `<p>${escapeHtml(section.cta.text)}<br><a href="${escapeHtml(section.cta.url)}" target="_blank" rel="noopener noreferrer sponsored"><b>👉 ${escapeHtml(section.cta.label)}</b></a></p>`,
-        `${section.cta.text}\n👉 ${section.cta.label}: ${section.cta.url}`,
-      )
+      add(`<p><b>${escapeHtml(section.cta.text)}</b></p>`, section.cta.text)
+      flush()
+      blocks.push({ type: "link", url: section.cta.url, label: section.cta.label })
     }
   }
 

@@ -55,7 +55,7 @@ export function ContentPreview({ contentId }: { contentId: string }) {
 
   const final = useMemo(() => (bundle ? buildFinalContent(bundle) : null), [bundle])
   const extension = useConnectExtension()
-  const canAutoWrite = versionAtLeast(extension.version, "0.5.0")
+  const canAutoWrite = versionAtLeast(extension.version, "0.6.0")
   const [writing, setWriting] = useState(false)
   // 자동 작성 후 사용자가 발행하면 확장 프로그램이 기록한다 → 그동안 발행 기록을 주기적으로 새로 불러온다
   const [watchPublish, setWatchPublish] = useState<number | null>(null)
@@ -83,7 +83,7 @@ export function ContentPreview({ contentId }: { contentId: string }) {
       // 이미지는 data URL 로 바꿔 확장 프로그램에 넘긴다 (에디터에 파일로 붙여넣기 위함)
       const blocks: WritePostBlock[] = []
       for (const block of toEditorBlocks(final)) {
-        if (block.type === "html") blocks.push(block)
+        if (block.type === "html" || block.type === "link") blocks.push(block)
         else blocks.push({ type: "image", dataUrl: await toDataUrl(block.url), fileName: block.fileName, alt: block.alt })
       }
       const supabase = createClient()
@@ -206,7 +206,7 @@ export function ContentPreview({ contentId }: { contentId: string }) {
               </Button>
               {!canAutoWrite && (
                 <p className="text-xs text-muted-foreground">
-                  크롬 확장 프로그램 0.5.0 이상이 필요해요. chrome://extensions 에서 새로고침한 뒤 이 페이지를 새로 고쳐 주세요.
+                  크롬 확장 프로그램 0.6.0 이상이 필요해요. chrome://extensions 에서 새로고침한 뒤 이 페이지를 새로 고쳐 주세요.
                 </p>
               )}
               {watchPublish !== null && (

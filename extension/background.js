@@ -338,10 +338,11 @@ function waitForEditor(tabId, timeoutMs = 45_000) {
 function validWritePayload(payload) {
   if (!payload || typeof payload.title !== "string" || !payload.title.trim()) return false
   if (typeof payload.contentId !== "string" || !UUID.test(payload.contentId)) return false
-  if (!Array.isArray(payload.blocks) || payload.blocks.length === 0 || payload.blocks.length > 60) return false
+  if (!Array.isArray(payload.blocks) || payload.blocks.length === 0 || payload.blocks.length > 120) return false
   return payload.blocks.every(
     (b) =>
       (b?.type === "html" && typeof b.html === "string" && typeof b.text === "string") ||
+      (b?.type === "link" && typeof b.url === "string" && /^https?:\/\//i.test(b.url)) ||
       (b?.type === "image" && typeof b.dataUrl === "string" && b.dataUrl.startsWith("data:image/") && typeof b.fileName === "string"),
   )
 }

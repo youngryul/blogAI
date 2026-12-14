@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "커넥트노트 수집기",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "로그인된 네이버 블로그 통계·애드포스트·브랜드 커넥트 화면에서 방문자 수·수익과 쇼핑 커넥트 상품·발급 링크를 읽어 커넥트노트로 보냅니다.",
   "permissions": ["storage", "alarms", "scripting"],
   "host_permissions": ["http://localhost:3000/*", "http://localhost:3100/*"],

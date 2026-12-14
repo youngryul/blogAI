@@ -24,7 +24,7 @@ export interface WritePostResult extends ExtensionResult {
 
 /** 확장 프로그램으로 보내는 블록: 이미지는 data URL 로 바꿔 보낸다 (확장 프로그램이 이미지 주소에 접근할 권한이 없어도 되게) */
 export type WritePostBlock =
-  | Extract<EditorBlock, { type: "html" }>
+  | Extract<EditorBlock, { type: "html" | "link" }>
   | { type: "image"; dataUrl: string; fileName: string; alt: string }
 
 export interface WritePostPayload {
