@@ -33,3 +33,24 @@ export function estimateTextCost(model: string, inputTokens: number, outputToken
 export function estimateImageCost(quality: "low" | "medium" | "high", count = 1): number {
   return IMAGE_PRICE_PER_IMAGE[quality] * count
 }
+
+/** gpt-image-2.6 (Sunburst·Flare) 토큰 단가 — 1M 토큰당 USD */
+const IMAGE_TOKEN_PRICE = { textInputPer1M: 5, imageInputPer1M: 8, outputPer1M: 30 }
+
+interface ImageUsage {
+  input_tokens?: number
+  output_tokens?: number
+  input_tokens_details?: { text_tokens?: number; image_tokens?: number }
+}
+
+/** 응답의 실제 토큰 사용량으로 비용 계산. 사용량이 없으면 장당 추정치로 대신한다 */
+export function estimateImageCostFromUsage(usage: ImageUsage | undefined, quality: "low" | "medium" | "high"): number {
+  if (!usage?.output_tokens) return estimateImageCost(quality)
+  const imageInput = usage.input_tokens_details?.image_tokens ?? 0
+  const textInput = usage.input_tokens_details?.text_tokens ?? Math.max(0, (usage.input_tokens ?? 0) - imageInput)
+  return (
+    (textInput / 1_000_000) * IMAGE_TOKEN_PRICE.textInputPer1M +
+    (imageInput / 1_000_000) * IMAGE_TOKEN_PRICE.imageInputPer1M +
+    (usage.output_tokens / 1_000_000) * IMAGE_TOKEN_PRICE.outputPer1M
+  )
+}

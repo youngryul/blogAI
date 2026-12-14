@@ -5,7 +5,7 @@ import { zodTextFormat } from "openai/helpers/zod"
 import type { z } from "zod"
 import { ApiError } from "@/lib/api/errors"
 import { aiConfig, isAIMockMode } from "@/lib/env"
-import { estimateImageCost, estimateTextCost } from "@/lib/ai/pricing"
+import { estimateImageCostFromUsage, estimateTextCost } from "@/lib/ai/pricing"
 import { recordUsage, type AICallContext } from "@/lib/ai/usage"
 import { createMockImageSvg } from "@/lib/ai/mock"
 import type { AIAction } from "@/types"
@@ -200,7 +200,7 @@ async function generateImageFromReference(
     inputTokens: result.usage?.input_tokens ?? 0,
     outputTokens: result.usage?.output_tokens ?? 0,
     imageCount: 1,
-    estimatedCost: estimateImageCost(aiConfig.imageQuality),
+    estimatedCost: estimateImageCostFromUsage(result.usage, aiConfig.imageQuality),
   })
   return { buffer: Buffer.from(b64, "base64"), contentType: "image/jpeg", extension: "jpg", model }
 }
@@ -240,7 +240,7 @@ async function generateImageFromText(ctx: AICallContext, prompt: string): Promis
         inputTokens: result.usage?.input_tokens ?? 0,
         outputTokens: result.usage?.output_tokens ?? 0,
         imageCount: 1,
-        estimatedCost: estimateImageCost(aiConfig.imageQuality),
+        estimatedCost: estimateImageCostFromUsage(result.usage, aiConfig.imageQuality),
       })
       return { buffer: Buffer.from(b64, "base64"), contentType: "image/jpeg", extension: "jpg", model }
     } catch (error) {

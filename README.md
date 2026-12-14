@@ -129,7 +129,7 @@ cp .env .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | – | 서버 전용. 현재 핵심 기능은 사용자 권한(RLS)으로 동작하며, 관리 작업 확장용 |
 | `OPENAI_API_KEY` | – | 없으면 Mock Mode |
 | `OPENAI_TEXT_MODEL` | – | 기본 `gpt-5.4-mini` |
-| `OPENAI_IMAGE_MODEL` | – | 기본 `gpt-image-1-mini` |
+| `OPENAI_IMAGE_MODEL` | – | 기본 `gpt-image-2.6-flare` (`gpt-image-2.6-sunburst` 도 가능) |
 | `OPENAI_IMAGE_QUALITY` | – | `low` / `medium`(기본) / `high` |
 | `OPENAI_REASONING_EFFORT` | – | reasoning 모델 추론 강도, 기본 `low` |
 | `AI_MOCK_MODE` | – | `true` 면 키가 있어도 Mock Mode |

@@ -24,7 +24,7 @@ export function isAIMockMode(): boolean {
 
 export const aiConfig = {
   textModel: process.env.OPENAI_TEXT_MODEL || "gpt-5.4-mini",
-  imageModel: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1-mini",
+  imageModel: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare",
   imageQuality: (process.env.OPENAI_IMAGE_QUALITY || "medium") as "low" | "medium" | "high",
   maxRetries: 2,
 }
