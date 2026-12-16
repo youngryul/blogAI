@@ -471,6 +471,9 @@ function validClipPayload(payload) {
   if (typeof payload.dataUrl !== "string" || !payload.dataUrl.startsWith("data:video/mp4")) return false
   if (payload.dataUrl.length > MAX_CLIP_BYTES * 1.37) return false
   if (typeof payload.fileName !== "string" || !/\.mp4$/i.test(payload.fileName)) return false
+  if (!Array.isArray(payload.hashtags) || payload.hashtags.length > 5) return false
+  if (!payload.hashtags.every((t) => typeof t === "string" && t.length > 0 && t.length <= 40)) return false
+  if (typeof payload.category !== "string" || payload.category.length > 30) return false
   return typeof payload.caption === "string" && typeof payload.title === "string"
 }
 

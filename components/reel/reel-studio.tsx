@@ -36,7 +36,7 @@ import { apiFetch, errorMessage } from "@/lib/api/client"
 import { copyText } from "@/lib/clipboard"
 import type { ReelScene, ReelScript } from "@/lib/ai/schemas"
 import { encodeReelVideo, canEncodeVideo } from "@/lib/reel/encode"
-import { reelImageList } from "@/lib/reel/images"
+import { CLIP_CATEGORIES, CLIP_MAX_HASHTAGS, cleanClipCaption, normalizeClipHashtags, reelImageList } from "@/lib/reel/images"
 import { MUSIC_STYLES, renderMusic } from "@/lib/reel/music"
 import {
   REEL_FPS,
@@ -96,7 +96,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 export function ReelStudio({ contentId }: { contentId: string }) {
   const { data: bundle, isLoading, error } = useContentBundle(contentId)
   const extension = useConnectExtension()
-  const canUpload = versionAtLeast(extension.version, "0.7.0")
+  const canUpload = versionAtLeast(extension.version, "0.8.0")
 
   const [script, setScript] = useState<ReelScript | null>(null)
   const [settings, setSettings] = useState<Settings>({ themeId: REEL_THEMES[0].id, musicOn: true, musicId: MUSIC_STYLES[0].id })
@@ -110,7 +110,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
   const [rendering, setRendering] = useState<number | null>(null)
   const [video, setVideo] = useState<{ url: string; blob: Blob; hasAudio: boolean } | null>(null)
   const [uploading, setUploading] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<"caption" | "tags" | null>(null)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const audioRef = useRef<{ ctx: AudioContext; source: AudioBufferSourceNode } | null>(null)
@@ -120,7 +120,14 @@ export function ReelStudio({ contentId }: { contentId: string }) {
   // 저장된 대본·설정 불러오기 (브라우저에 보관)
   useEffect(() => {
     const saved = loadSaved(contentId)
-    if (saved.script) setScript(saved.script)
+    // 예전에 저장된 대본도 지금 규칙(카테고리, 해시태그 5개, [광고] 없는 설명)에 맞춘다
+    if (saved.script)
+      setScript({
+        ...saved.script,
+        category: saved.script.category || "쇼핑",
+        hashtags: normalizeClipHashtags(saved.script.hashtags ?? []),
+        caption: cleanClipCaption(saved.script.caption ?? ""),
+      })
     if (saved.settings) setSettings((s) => ({ ...s, ...saved.settings }))
     setHydrated(true)
   }, [contentId])
@@ -302,12 +309,13 @@ export function ReelStudio({ contentId }: { contentId: string }) {
     return `${base}_clip.mp4`
   }, [bundle])
 
+  /** 설명란: 설명 + 구매 링크 (해시태그는 클립의 해시태그 칸에 따로 넣는다) */
   const captionText = useMemo(() => {
     if (!script || !bundle) return ""
     const link = bundle.product.affiliate_url?.trim()
-    const tags = script.hashtags.map((t) => `#${t}`).join(" ")
-    return [script.caption.trim(), link ? `\n🛒 구매 링크 👉 ${link}` : "", tags ? `\n${tags}` : ""].join("\n").trim()
+    return [cleanClipCaption(script.caption), link ? `\n🛒 구매 링크 👉 ${link}` : ""].join("\n").trim()
   }, [script, bundle])
+  const hashtags = useMemo(() => normalizeClipHashtags(script?.hashtags ?? []), [script])
 
   function downloadVideo() {
     if (!video) return
@@ -317,12 +325,12 @@ export function ReelStudio({ contentId }: { contentId: string }) {
     a.click()
   }
 
-  async function copyCaption() {
+  async function copyCaption(kind: "caption" | "tags") {
     try {
-      await copyText(captionText)
-      setCopied(true)
-      toast.success("설명란 문구(링크·해시태그 포함)를 복사했어요.")
-      setTimeout(() => setCopied(false), 2000)
+      await copyText(kind === "caption" ? captionText : hashtags.map((t) => `#${t}`).join(" "))
+      setCopied(kind)
+      toast.success(kind === "caption" ? "설명란 문구(구매 링크 포함)를 복사했어요." : "해시태그를 복사했어요.")
+      setTimeout(() => setCopied(null), 2000)
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -339,13 +347,16 @@ export function ReelStudio({ contentId }: { contentId: string }) {
         fileName,
         title: script.hook,
         caption: captionText,
+        hashtags,
+        category: script.category || "쇼핑",
       })
       if (!result.ok) {
         toast.error(`클립 업로드 준비 실패: ${result.message ?? "알 수 없는 오류"}`)
         return
       }
       if (result.message) toast.warning(result.message)
-      toast.success("영상을 올려 두었어요. 클립 탭에서 설명·상품 태그를 확인하고 '업로드'를 직접 눌러 주세요.")
+      const filled = result.filled?.length ? ` (${result.filled.join("·")} 입력 완료)` : ""
+      toast.success(`영상을 올려 두었어요${filled}. 클립 탭에서 확인하고 '업로드'를 직접 눌러 주세요.`)
     } catch (e) {
       toast.error(errorMessage(e))
     } finally {
@@ -690,7 +701,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                     </div>
                     {!canUpload && (
                       <p className="text-xs text-muted-foreground">
-                        자동 업로드는 크롬 확장 프로그램 0.7.0 이상이 필요해요. chrome://extensions 에서 새로고침한 뒤 이 페이지를 새로 고쳐
+                        자동 업로드는 크롬 확장 프로그램 0.8.0 이상이 필요해요. chrome://extensions 에서 새로고침한 뒤 이 페이지를 새로 고쳐
                         주세요. 지금은 MP4를 내려받아 클립 크리에이터(clipcreators.naver.com) 또는 네이버 앱 + 버튼으로 올릴 수 있어요.
                       </p>
                     )}
@@ -698,24 +709,57 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                 )}
 
                 <div className="space-y-2">
-                  <Label className="text-xs">클립 설명란 (구매 링크·해시태그 포함)</Label>
+                  <Label className="text-xs">클립 설명 (구매 링크는 자동으로 붙어요)</Label>
                   <Textarea
                     value={script.caption}
                     onChange={(e) => setScript({ ...script, caption: e.target.value })}
                     rows={5}
                   />
-                  <Input
-                    value={script.hashtags.join(" ")}
-                    onChange={(e) =>
-                      setScript({ ...script, hashtags: e.target.value.split(/[\s,]+/).map((t) => t.replace(/^#/, "")).filter(Boolean) })
-                    }
-                    placeholder="해시태그 (공백으로 구분)"
-                  />
                   {!bundle.product.affiliate_url && (
                     <p className="text-xs text-amber-600">상품에 쇼핑 커넥트 링크가 없어요. 상품 관리에서 링크를 넣으면 설명란에 자동으로 붙어요.</p>
                   )}
-                  <Button variant="outline" size="sm" onClick={copyCaption}>
-                    {copied ? <Check /> : <Copy />} 설명란 문구 복사
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">
+                      해시태그 ({hashtags.length}/{CLIP_MAX_HASHTAGS})
+                    </Label>
+                    <Input
+                      value={script.hashtags.join(" ")}
+                      onChange={(e) => {
+                        const tags = e.target.value.split(/[\s,]+/).map((t) => t.replace(/^#+/, ""))
+                        // 마지막 칸(입력 중인 태그)은 비어 있어도 남겨 띄어쓰기를 칠 수 있게 한다
+                        const done = tags.slice(0, -1).filter(Boolean)
+                        const last = tags[tags.length - 1] ?? ""
+                        const next = done.length >= CLIP_MAX_HASHTAGS ? done.slice(0, CLIP_MAX_HASHTAGS) : [...done, last]
+                        setScript({ ...script, hashtags: next })
+                      }}
+                      placeholder="해시태그 (공백으로 구분, 최대 5개)"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">카테고리</Label>
+                    <Select value={script.category || "쇼핑"} onValueChange={(v) => setScript({ ...script, category: v })}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CLIP_CATEGORIES.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => copyCaption("caption")}>
+                    {copied === "caption" ? <Check /> : <Copy />} 설명 복사
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => copyCaption("tags")}>
+                    {copied === "tags" ? <Check /> : <Copy />} 해시태그 복사
                   </Button>
                 </div>
 
@@ -723,7 +767,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                   <AlertCircle />
                   <AlertTitle>올리기 전에 확인하세요</AlertTitle>
                   <AlertDescription className="space-y-1 text-xs">
-                    <p>· 영상과 설명란에 &lsquo;광고&rsquo; 표시가 들어가 있어요. 클립 업로드 화면에 유료 광고 표시 옵션이 있으면 함께 켜 주세요.</p>
+                    <p>· 영상 왼쪽 위에 &lsquo;광고&rsquo; 표시가 들어가 있어요. 클립 업로드 화면의 유료 광고 표시 옵션도 켜 주세요.</p>
                     <p>· 클립에서 쇼핑 커넥트 상품 태그(상품 연결)를 지원하면 이 상품을 연결하면 클릭률이 가장 높아요.</p>
                     <p>· 업로드 버튼은 직접 눌러 주세요. 커넥트노트는 대신 게시하지 않아요.</p>
                   </AlertDescription>

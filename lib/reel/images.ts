@@ -25,3 +25,47 @@ export const REEL_MIN_SEC = 20
 export const REEL_MAX_SEC = 30
 export const REEL_HOOK_SEC = 3
 export const REEL_CTA_SEC = 4.5
+
+/** 네이버 클립 해시태그 최대 개수 */
+export const CLIP_MAX_HASHTAGS = 5
+
+/** 클립 카테고리 후보 — 업로드 화면의 실제 선택지와 글자로 맞춰 고른다 */
+export const CLIP_CATEGORIES = [
+  "쇼핑",
+  "리빙·인테리어",
+  "뷰티",
+  "패션",
+  "푸드·요리",
+  "육아·키즈",
+  "반려동물",
+  "IT·테크",
+  "건강·운동",
+  "여행",
+  "자동차",
+  "취미·DIY",
+  "일상",
+] as const
+
+/** 해시태그 정리: # 제거, 공백 제거, 중복 제거, 최대 5개 */
+export function normalizeClipHashtags(tags: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of tags) {
+    const tag = raw.replace(/^#+/, "").replace(/\s+/g, "").trim()
+    if (!tag || seen.has(tag)) continue
+    seen.add(tag)
+    result.push(tag)
+    if (result.length >= CLIP_MAX_HASHTAGS) break
+  }
+  return result
+}
+
+/** 설명란 정리: [광고] 머리말과 본문 속 #해시태그를 뺀다 (해시태그는 따로 입력) */
+export function cleanClipCaption(caption: string): string {
+  return caption
+    .replace(/\[\s*광고\s*\]\s*/g, "")
+    .replace(/(^|\s)#[^\s#]+/g, "$1")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+}

@@ -40,7 +40,12 @@ export interface UploadClipPayload {
   dataUrl: string
   fileName: string
   title: string
+  /** 설명란 (구매 링크 포함, 해시태그 제외) */
   caption: string
+  /** '#' 없는 해시태그, 최대 5개 */
+  hashtags: string[]
+  /** 클립 카테고리 (예: "쇼핑", "리빙·인테리어") */
+  category: string
 }
 
 export interface UploadClipResult extends ExtensionResult {

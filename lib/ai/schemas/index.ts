@@ -207,6 +207,9 @@ export const reelScriptSchema = z.object({
   }),
   /** 네이버 클립 설명란 문구 */
   caption: z.string(),
+  /** 최대 5개 (네이버 클립 제한) */
   hashtags: z.array(z.string()),
+  /** 클립 카테고리 (CLIP_CATEGORIES 중 하나) */
+  category: z.string(),
 })
 export type ReelScript = z.infer<typeof reelScriptSchema>

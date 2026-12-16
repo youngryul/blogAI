@@ -4,7 +4,16 @@ import { generateStructured } from "@/lib/ai/client"
 import { createReelScriptPrompt, toProductFacts } from "@/lib/ai/prompts"
 import { reelScriptSchema, type ReelScript } from "@/lib/ai/schemas"
 import { loadContentBundle } from "@/lib/data/contents"
-import { REEL_CTA_SEC, REEL_HOOK_SEC, REEL_MAX_SEC, REEL_MIN_SEC, reelImageList } from "@/lib/reel/images"
+import {
+  CLIP_CATEGORIES,
+  REEL_CTA_SEC,
+  REEL_HOOK_SEC,
+  REEL_MAX_SEC,
+  REEL_MIN_SEC,
+  cleanClipCaption,
+  normalizeClipHashtags,
+  reelImageList,
+} from "@/lib/reel/images"
 import type { StepContext } from "@/lib/pipeline/steps"
 
 const EXPERIENCE = /(써\s?보니|사용해\s?보니|써봤|사용해봤|직접\s?사용|사용\s?후기|\d+\s?(일|주|개월|달)\s?(사용|써))/
@@ -45,6 +54,7 @@ export async function generateReelScript(ctx: StepContext, instruction: string |
       const texts = [value.hook, value.hookSub, value.caption, ...value.scenes.flatMap((s) => [s.headline, s.subline])]
       if (texts.some((t) => EXPERIENCE.test(t))) problems.push("사용 경험 표현(써보니/사용 후기 등)을 빼고 소개·검토 톤으로 바꾸세요.")
       if (value.scenes.some((s) => s.headline.length > 18)) problems.push("headline 은 14자 이내로 줄이세요.")
+      if (normalizeClipHashtags(value.hashtags).length < 3) problems.push("hashtags 를 5개 작성하세요.")
       return problems.length ? problems.join("\n") : null
     },
   })
@@ -52,7 +62,9 @@ export async function generateReelScript(ctx: StepContext, instruction: string |
   // 이미지 번호가 범위를 벗어나면 비운다
   return {
     ...script,
-    hashtags: script.hashtags.map((t) => t.replace(/^#+/, "").replace(/\s+/g, "")).filter(Boolean).slice(0, 10),
+    hashtags: normalizeClipHashtags(script.hashtags),
+    caption: cleanClipCaption(script.caption),
+    category: (CLIP_CATEGORIES as readonly string[]).includes(script.category.trim()) ? script.category.trim() : "쇼핑",
     scenes: script.scenes.map((s) => ({
       ...s,
       imageIndex: s.imageIndex != null && s.imageIndex >= 0 && s.imageIndex < images.length ? s.imageIndex : null,
@@ -76,7 +88,8 @@ function mockReelScript(name: string, imageCount: number, price: number | null):
         : { kind: "recommend", headline: "이런 분께 딱", subline: "바쁜 일상을 줄이고 싶은 분", emoji: "👍", imageIndex: img(0), durationSec: 3 },
     ],
     cta: { headline: "지금 가격 확인", subline: "옵션·배송 조건은 수시로 바뀌어요", button: "구매 링크 보기" },
-    caption: `[광고] 아직도 이걸로 고민 중이라면?\n${name}, 핵심만 정리했어요.\n가격·옵션은 설명란 링크에서 확인하세요.\n※ 쇼핑 커넥트 활동으로 일정액의 수수료를 받을 수 있어요.`,
+    caption: `아직도 이걸로 고민 중이라면?\n${name}, 핵심만 정리했어요.\n가격·옵션은 설명란 링크에서 확인하세요.\n※ 쇼핑 커넥트 활동으로 일정액의 수수료를 받을 수 있어요.`,
     hashtags: [name.replace(/\s+/g, ""), "추천템", "살림템", "꿀템", "쇼핑추천"],
+    category: "쇼핑",
   }
 }

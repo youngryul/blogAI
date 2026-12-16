@@ -1,6 +1,6 @@
 import type { PromptParts } from "@/lib/ai/client"
 import { FORBIDDEN_RULES, bulletList, formatProductFacts, type ProductFacts } from "@/lib/ai/prompts/shared"
-import { REEL_CTA_SEC, REEL_HOOK_SEC, REEL_MAX_SEC, REEL_MIN_SEC } from "@/lib/reel/images"
+import { CLIP_CATEGORIES, CLIP_MAX_HASHTAGS, REEL_CTA_SEC, REEL_HOOK_SEC, REEL_MAX_SEC, REEL_MIN_SEC } from "@/lib/reel/images"
 
 export interface ReelScriptPromptInput {
   product: ProductFacts
@@ -40,9 +40,10 @@ export function createReelScriptPrompt(input: ReelScriptPromptInput): PromptPart
 
 [설명란 caption]
 - 3~5줄. 첫 줄은 훅을 변형한 한 줄, 다음 줄들은 핵심 이점 2개, 마지막 줄은 링크 안내.
-- 첫머리에 "[광고]" 를 붙이고, 끝에 "※ 쇼핑 커넥트 활동으로 일정액의 수수료를 받을 수 있어요." 를 넣는다.
-- 링크 주소 자체는 쓰지 않는다 (앱이 붙인다).
-- hashtags: 5~8개, '#' 없이. 상품군·상황·타깃 위주. 메인 키워드 1개 포함.
+- "[광고]" 같은 머리말은 붙이지 않는다. 끝에 "※ 쇼핑 커넥트 활동으로 일정액의 수수료를 받을 수 있어요." 를 넣는다.
+- 링크 주소 자체는 쓰지 않는다 (앱이 붙인다). 해시태그도 설명란에 쓰지 않는다 (따로 입력한다).
+- hashtags: 정확히 ${CLIP_MAX_HASHTAGS}개 (네이버 클립 최대 개수), '#' 없이 띄어쓰기 없는 한 단어. 메인 키워드 1개 + 상품군 + 사용 상황 + 타깃 위주로 검색될 만한 것.
+- category: 다음 중 상품에 가장 맞는 하나를 글자 그대로 쓴다 → ${CLIP_CATEGORIES.join(", ")}
 
 [설득 원칙]
 - 기능 나열이 아니라 "이걸 쓰는 장면"을 떠올리게 한다 (시간·장소·행동).
