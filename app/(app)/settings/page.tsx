@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { ExtensionTokenForm } from "@/components/blog/extension-token-form"
@@ -88,8 +89,13 @@ export default async function SettingsPage() {
             <CardHeader>
               <CardTitle>크레딧</CardTitle>
               <CardDescription>
-                {PLANS[credits.plan]?.label ?? credits.plan} 플랜 · 매달 1일(한국 시간) {credits.monthly.toLocaleString()}
-                크레딧까지 채워집니다. 남은 무료 크레딧은 이월되지 않습니다.
+                {PLANS[credits.plan]?.label ?? credits.plan} 플랜 ·{" "}
+                {credits.planExpiresAt
+                  ? `${formatDateTime(credits.planExpiresAt)}까지 이용 · 구매한 크레딧은 이월됩니다.`
+                  : `매달 1일(한국 시간) ${PLANS.free.monthlyCredits} 크레딧까지 채워집니다.`}{" "}
+                <Link href="/billing" className="underline">
+                  충전하기
+                </Link>
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-6 text-sm md:grid-cols-3">

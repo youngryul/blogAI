@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { AppSidebar, MobileNav } from "@/components/layout/app-sidebar"
 import { SetupRequired } from "@/components/layout/setup-required"
-import { isAdminEmail } from "@/lib/admin/auth"
+import { countPendingPurchases, isAdminEmail } from "@/lib/admin/auth"
 import { getCreditSummary } from "@/lib/credits/server"
 import { isAIMockMode, isSupabaseConfigured } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
@@ -14,12 +14,21 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!data.user) redirect("/login")
 
   const mockMode = isAIMockMode()
-  const credits = await getCreditSummary(supabase)
   const isAdmin = isAdminEmail(data.user.email)
+  const [credits, pendingPurchases] = await Promise.all([
+    getCreditSummary(supabase),
+    countPendingPurchases(data.user.email),
+  ])
 
   return (
     <div className="flex min-h-screen">
-      <AppSidebar email={data.user.email ?? ""} mockMode={mockMode} credits={credits} isAdmin={isAdmin} />
+      <AppSidebar
+        email={data.user.email ?? ""}
+        mockMode={mockMode}
+        credits={credits}
+        isAdmin={isAdmin}
+        pendingPurchases={pendingPurchases}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav isAdmin={isAdmin} />
         {mockMode && (

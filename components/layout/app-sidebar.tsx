@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Coins, FileText, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings, ShieldCheck } from "lucide-react"
+import { Coins, CreditCard, FileText, Landmark, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings, ShieldCheck } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { PLANS, type CreditSummary } from "@/lib/credits/plans"
 import { cn } from "@/lib/utils"
@@ -12,13 +12,17 @@ const NAV_ITEMS = [
   { href: "/content/new", label: "새 콘텐츠", icon: Plus },
   { href: "/contents", label: "콘텐츠", icon: FileText },
   { href: "/products", label: "상품", icon: Package },
+  { href: "/billing", label: "요금제·충전", icon: CreditCard },
   { href: "/settings", label: "설정", icon: Settings },
 ] as const
 
-const ADMIN_NAV_ITEM = { href: "/admin/credits", label: "크레딧 관리", icon: ShieldCheck } as const
+const ADMIN_NAV_ITEMS = [
+  { href: "/admin/purchases", label: "입금 확인", icon: Landmark },
+  { href: "/admin/credits", label: "크레딧 관리", icon: ShieldCheck },
+] as const
 
 function navItems(isAdmin: boolean) {
-  return isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
+  return isAdmin ? [...NAV_ITEMS, ...ADMIN_NAV_ITEMS] : NAV_ITEMS
 }
 
 function isActive(pathname: string, href: string): boolean {
@@ -32,11 +36,14 @@ export function AppSidebar({
   mockMode,
   credits,
   isAdmin,
+  pendingPurchases = 0,
 }: {
   email: string
   mockMode: boolean
   credits: CreditSummary | null
   isAdmin: boolean
+  /** 관리자에게만: 입금 확인 대기 건수 */
+  pendingPurchases?: number
 }) {
   const pathname = usePathname()
 
@@ -68,13 +75,18 @@ export function AppSidebar({
           >
             <Icon className="size-4" />
             {label}
+            {href === "/admin/purchases" && pendingPurchases > 0 && (
+              <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white tabular-nums">
+                {pendingPurchases}
+              </span>
+            )}
           </Link>
         ))}
       </nav>
 
       {credits && (
         <Link
-          href="/settings#credits"
+          href="/billing"
           className="mx-3 mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs hover:bg-muted"
         >
           <Coins className="size-3.5 text-amber-500" />

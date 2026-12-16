@@ -44,4 +44,41 @@ export interface CreditSummary {
   plan: CreditPlan
   balance: number
   monthly: number
+  /** 유료 요금제 만료 시각. 무료면 null */
+  planExpiresAt?: string | null
+}
+
+/**
+ * 무통장 입금 판매 상품. 금액·지급량의 기준은 DB 함수 credit_product 이고, 여기는 화면 표시용이다.
+ * 키 규칙: plan_<요금제>, credits_<수량>
+ */
+export interface CreditProduct {
+  key: string
+  type: "plan" | "credits"
+  label: string
+  credits: number
+  amountKrw: number
+  description: string
+}
+
+export const PRODUCTS: CreditProduct[] = [
+  { key: "plan_starter", type: "plan", label: "스타터 1개월", credits: 150, amountKrw: 14_900, description: "블로그 약 15편" },
+  { key: "plan_pro", type: "plan", label: "프로 1개월", credits: 400, amountKrw: 29_900, description: "블로그 약 40편" },
+  { key: "plan_business", type: "plan", label: "비즈니스 1개월", credits: 1_000, amountKrw: 69_900, description: "블로그 약 100편" },
+  { key: "credits_50", type: "credits", label: "크레딧 50", credits: 50, amountKrw: 5_000, description: "블로그 약 5편" },
+  { key: "credits_120", type: "credits", label: "크레딧 120", credits: 120, amountKrw: 11_000, description: "블로그 약 12편 · 8% 할인" },
+  { key: "credits_300", type: "credits", label: "크레딧 300", credits: 300, amountKrw: 25_000, description: "블로그 약 30편 · 17% 할인" },
+]
+
+export type PurchaseStatus = "pending" | "completed" | "rejected" | "canceled"
+
+export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
+  pending: "입금 확인 중",
+  completed: "지급 완료",
+  rejected: "반려",
+  canceled: "취소",
+}
+
+export function formatKrw(amount: number): string {
+  return `${amount.toLocaleString("ko-KR")}원`
 }

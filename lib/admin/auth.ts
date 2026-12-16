@@ -34,3 +34,15 @@ export async function requireAdmin(): Promise<AdminContext> {
   if (!admin) throw new Error("SUPABASE_SERVICE_ROLE_KEY 가 없어 관리자 기능을 사용할 수 없습니다.")
   return { user: data.user, admin }
 }
+
+/** 사이드바 배지용: 입금 확인 대기 건수. 관리자가 아니거나 실패하면 0 */
+export async function countPendingPurchases(email: string | null | undefined): Promise<number> {
+  if (!isAdminEmail(email)) return 0
+  const admin = createAdminClient()
+  if (!admin) return 0
+  const { count, error } = await admin
+    .from("credit_purchase_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending")
+  return error ? 0 : (count ?? 0)
+}

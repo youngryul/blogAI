@@ -48,7 +48,7 @@ export async function chargeCredits(supabase: SupabaseClient, charge: CreditChar
 
   const result = data as ConsumeResult
   if (result.insufficient) {
-    throw new ApiError(402, `크레딧이 부족합니다. (필요 ${amount} · 보유 ${result.balance})`, {
+    throw new ApiError(402, `크레딧이 부족합니다. (필요 ${amount} · 보유 ${result.balance}) 요금제·충전 메뉴에서 충전할 수 있어요.`, {
       code: "insufficient_credits",
       required: amount,
       balance: result.balance,
