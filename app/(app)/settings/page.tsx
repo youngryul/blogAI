@@ -10,6 +10,9 @@ import { Label } from "@/components/ui/label"
 import { PageHeader } from "@/components/layout/page-header"
 import { BlogLinkForm } from "@/components/blog/blog-link-form"
 import { DEFAULT_DISCLOSURE } from "@/lib/constants"
+import { CREDIT_COSTS, CREDIT_REASON_LABELS, PLANS } from "@/lib/credits/plans"
+import { getCreditSummary } from "@/lib/credits/server"
+import { formatDateTime } from "@/lib/format-date"
 import { aiConfig, isAIMockMode } from "@/lib/env"
 import { getLinkedBlogId } from "@/lib/naver/blog"
 import { createClient } from "@/lib/supabase/server"
@@ -40,7 +43,9 @@ export default async function SettingsPage() {
   const proto = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")
   const appUrl = `${proto}://${host}`
 
-  const [{ data: profile }, { data: usage }, linkedBlogId, { data: extToken }] = await Promise.all([
+  // 잔액 조회가 이번 달 지급을 먼저 처리하므로 원장 조회보다 앞서 실행한다
+  const credits = await getCreditSummary(supabase)
+  const [{ data: profile }, { data: usage }, linkedBlogId, { data: extToken }, { data: ledger }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userData.user?.id ?? "").maybeSingle(),
     supabase
       .from("ai_usage")
@@ -48,6 +53,12 @@ export default async function SettingsPage() {
       .gte("created_at", monthStart.toISOString()),
     getLinkedBlogId(supabase, userData.user?.id),
     supabase.from("extension_tokens").select("last_used_at").maybeSingle(),
+    supabase
+      .from("credit_ledger")
+      .select("id, delta, reason, created_at")
+      .neq("delta", 0)
+      .order("created_at", { ascending: false })
+      .limit(10),
   ])
   const extension = extToken as { last_used_at: string | null } | null
 
@@ -72,6 +83,56 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="설정" description="계정과 AI 사용 현황을 확인합니다." />
       <div className="grid gap-6 lg:grid-cols-2">
+        {credits && (
+          <Card id="credits" className="scroll-mt-20 lg:col-span-2">
+            <CardHeader>
+              <CardTitle>크레딧</CardTitle>
+              <CardDescription>
+                {PLANS[credits.plan]?.label ?? credits.plan} 플랜 · 매달 1일(한국 시간) {credits.monthly.toLocaleString()}
+                크레딧까지 채워집니다. 남은 무료 크레딧은 이월되지 않습니다.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-6 text-sm md:grid-cols-3">
+              <div className="space-y-1">
+                <p className="text-muted-foreground">보유 크레딧</p>
+                <p className="text-3xl font-semibold tabular-nums">{credits.balance.toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">
+                  블로그 약 {Math.floor(credits.balance / CREDIT_COSTS.content).toLocaleString()}편 분량
+                </p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-muted-foreground">차감 기준</p>
+                <Row label="블로그 한 편 (단계 재실행 무료)">{CREDIT_COSTS.content}</Row>
+                <Row label="섹션 재생성">{CREDIT_COSTS.section_regenerate}</Row>
+                <Row label="이미지 재생성 (장당)">{CREDIT_COSTS.image_regenerate}</Row>
+                <Row label="에디터 재검수">{CREDIT_COSTS.review}</Row>
+                <Row label="클립 대본">{CREDIT_COSTS.reel_script}</Row>
+                <p className="text-xs text-muted-foreground">AI 작업이 실패하면 차감한 크레딧을 돌려드립니다.</p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-muted-foreground">최근 내역</p>
+                {(ledger ?? []).length === 0 ? (
+                  <p className="text-xs text-muted-foreground">아직 내역이 없습니다.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {(ledger as { id: string; delta: number; reason: string; created_at: string }[]).map((entry) => (
+                      <li key={entry.id} className="flex items-center gap-2 text-xs">
+                        <span className="text-muted-foreground tabular-nums">{formatDateTime(entry.created_at)}</span>
+                        <span>{CREDIT_REASON_LABELS[entry.reason] ?? entry.reason}</span>
+                        <span
+                          className={`ml-auto font-medium tabular-nums ${entry.delta > 0 ? "text-emerald-600" : ""}`}
+                        >
+                          {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>프로필</CardTitle>

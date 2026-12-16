@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import { AppSidebar, MobileNav } from "@/components/layout/app-sidebar"
 import { SetupRequired } from "@/components/layout/setup-required"
+import { getCreditSummary } from "@/lib/credits/server"
 import { isAIMockMode, isSupabaseConfigured } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
 
@@ -12,10 +13,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!data.user) redirect("/login")
 
   const mockMode = isAIMockMode()
+  const credits = await getCreditSummary(supabase)
 
   return (
     <div className="flex min-h-screen">
-      <AppSidebar email={data.user.email ?? ""} mockMode={mockMode} />
+      <AppSidebar email={data.user.email ?? ""} mockMode={mockMode} credits={credits} />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav />
         {mockMode && (

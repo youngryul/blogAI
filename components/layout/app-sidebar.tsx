@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { FileText, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings } from "lucide-react"
+import { Coins, FileText, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { PLANS, type CreditSummary } from "@/lib/credits/plans"
 import { cn } from "@/lib/utils"
 
 const NAV_ITEMS = [
@@ -20,7 +21,15 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-export function AppSidebar({ email, mockMode }: { email: string; mockMode: boolean }) {
+export function AppSidebar({
+  email,
+  mockMode,
+  credits,
+}: {
+  email: string
+  mockMode: boolean
+  credits: CreditSummary | null
+}) {
   const pathname = usePathname()
 
   return (
@@ -54,6 +63,17 @@ export function AppSidebar({ email, mockMode }: { email: string; mockMode: boole
           </Link>
         ))}
       </nav>
+
+      {credits && (
+        <Link
+          href="/settings#credits"
+          className="mx-3 mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs hover:bg-muted"
+        >
+          <Coins className="size-3.5 text-amber-500" />
+          <span className="text-muted-foreground">{PLANS[credits.plan]?.label ?? credits.plan}</span>
+          <span className="ml-auto font-semibold tabular-nums">{credits.balance.toLocaleString()} 크레딧</span>
+        </Link>
+      )}
 
       <div className="border-t p-4">
         <p className="truncate text-xs text-muted-foreground" title={email}>
