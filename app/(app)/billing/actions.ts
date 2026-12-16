@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { PRODUCTS } from "@/lib/credits/plans"
-import { getDepositAccount } from "@/lib/credits/deposit"
 import { createClient } from "@/lib/supabase/server"
 
 export interface PurchaseActionState {
@@ -25,8 +24,6 @@ function toMessage(raw: string): string {
 
 /** 구매 신청. 금액·지급량은 DB 의 상품 정의로 정해진다 */
 export async function requestPurchase(_prev: PurchaseActionState, formData: FormData): Promise<PurchaseActionState> {
-  if (!getDepositAccount()) return { ok: false, message: "입금 계좌가 아직 설정되지 않았습니다." }
-
   const parsed = requestSchema.safeParse({
     productKey: formData.get("productKey"),
     depositorName: formData.get("depositorName"),

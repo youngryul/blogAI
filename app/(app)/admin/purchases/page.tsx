@@ -49,11 +49,7 @@ export default async function AdminPurchasesPage({ searchParams }: PageProps<"/a
     <>
       <PageHeader
         title="입금 확인"
-        description={
-          account
-            ? `${account.bankName} ${account.accountNumber} 입금 내역과 신청서의 입금자명·금액을 대조한 뒤 처리하세요.`
-            : "DEPOSIT_BANK_NAME, DEPOSIT_ACCOUNT_NUMBER 환경 변수가 없어 사용자에게 계좌가 안내되지 않습니다."
-        }
+        description={`${account.bankName} ${account.accountNumber} 입금 내역과 신청서의 입금자명·금액을 대조한 뒤 처리하세요.`}
       />
 
       {error && (

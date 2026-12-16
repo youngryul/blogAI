@@ -1,4 +1,8 @@
-import "server-only"
+/** 무통장 입금 계좌 */
+export const DEPOSIT_BANK_NAME = "카카오뱅크"
+export const DEPOSIT_ACCOUNT_NUMBER = "3333089356108"
+/** 예금주 (비워 두면 표시하지 않음) */
+export const DEPOSIT_ACCOUNT_HOLDER = ""
 
 export interface DepositAccount {
   bankName: string
@@ -6,11 +10,6 @@ export interface DepositAccount {
   accountHolder: string
 }
 
-/** 무통장 입금 계좌. 환경 변수로만 설정한다 (저장소에 계좌번호를 남기지 않기 위해) */
-export function getDepositAccount(): DepositAccount | null {
-  const bankName = process.env.DEPOSIT_BANK_NAME?.trim()
-  const accountNumber = process.env.DEPOSIT_ACCOUNT_NUMBER?.trim()
-  const accountHolder = process.env.DEPOSIT_ACCOUNT_HOLDER?.trim() ?? ""
-  if (!bankName || !accountNumber) return null
-  return { bankName, accountNumber, accountHolder }
+export function getDepositAccount(): DepositAccount {
+  return { bankName: DEPOSIT_BANK_NAME, accountNumber: DEPOSIT_ACCOUNT_NUMBER, accountHolder: DEPOSIT_ACCOUNT_HOLDER }
 }
