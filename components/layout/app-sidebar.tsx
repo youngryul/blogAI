@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Coins, FileText, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings } from "lucide-react"
+import { Coins, FileText, LayoutDashboard, LogOut, Package, PenLine, Plus, Settings, ShieldCheck } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { PLANS, type CreditSummary } from "@/lib/credits/plans"
 import { cn } from "@/lib/utils"
@@ -15,6 +15,12 @@ const NAV_ITEMS = [
   { href: "/settings", label: "설정", icon: Settings },
 ] as const
 
+const ADMIN_NAV_ITEM = { href: "/admin/credits", label: "크레딧 관리", icon: ShieldCheck } as const
+
+function navItems(isAdmin: boolean) {
+  return isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS
+}
+
 function isActive(pathname: string, href: string): boolean {
   if (href === "/content/new") return pathname === href
   if (href === "/contents") return pathname === "/contents" || (pathname.startsWith("/content/") && pathname !== "/content/new")
@@ -25,10 +31,12 @@ export function AppSidebar({
   email,
   mockMode,
   credits,
+  isAdmin,
 }: {
   email: string
   mockMode: boolean
   credits: CreditSummary | null
+  isAdmin: boolean
 }) {
   const pathname = usePathname()
 
@@ -47,7 +55,7 @@ export function AppSidebar({
       </Link>
 
       <nav className="flex-1 space-y-1 px-3">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+        {navItems(isAdmin).map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -93,11 +101,11 @@ export function AppSidebar({
   )
 }
 
-export function MobileNav() {
+export function MobileNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname()
   return (
     <nav className="flex gap-1 overflow-x-auto border-b bg-card px-2 py-2 md:hidden">
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+      {navItems(isAdmin).map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
           href={href}

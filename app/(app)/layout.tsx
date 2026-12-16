@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import { AppSidebar, MobileNav } from "@/components/layout/app-sidebar"
 import { SetupRequired } from "@/components/layout/setup-required"
+import { isAdminEmail } from "@/lib/admin/auth"
 import { getCreditSummary } from "@/lib/credits/server"
 import { isAIMockMode, isSupabaseConfigured } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
@@ -14,12 +15,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   const mockMode = isAIMockMode()
   const credits = await getCreditSummary(supabase)
+  const isAdmin = isAdminEmail(data.user.email)
 
   return (
     <div className="flex min-h-screen">
-      <AppSidebar email={data.user.email ?? ""} mockMode={mockMode} credits={credits} />
+      <AppSidebar email={data.user.email ?? ""} mockMode={mockMode} credits={credits} isAdmin={isAdmin} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <MobileNav />
+        <MobileNav isAdmin={isAdmin} />
         {mockMode && (
           <div className="border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs text-amber-800">
             Mock Mode: OPENAI_API_KEY 가 없어 샘플 AI 결과로 동작합니다. 실제 생성을 하려면 환경 변수를 설정하세요.

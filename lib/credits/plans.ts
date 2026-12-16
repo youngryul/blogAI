@@ -35,6 +35,7 @@ export const CREDIT_REASON_LABELS: Record<string, string> = {
   review: "재검수",
   reel_script: "클립 대본",
   refund: "실패 환불",
+  plan_change: "요금제 변경",
   purchase: "충전",
   adjust: "조정",
 }
