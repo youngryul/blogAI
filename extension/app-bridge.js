@@ -52,6 +52,12 @@
         .catch(() => reply(data.requestId, INVALIDATED))
     }
 
+    if (data.type === "upload-clip" && typeof data.requestId === "string") {
+      sendToBackground({ type: "upload-clip", payload: data.payload })
+        .then((result) => reply(data.requestId, result ?? { ok: false, message: "응답이 없어요." }))
+        .catch(() => reply(data.requestId, INVALIDATED))
+    }
+
     if (data.type === "write-post" && typeof data.requestId === "string") {
       sendToBackground({ type: "write-post", payload: data.payload })
         .then((result) => reply(data.requestId, result ?? { ok: false, message: "응답이 없어요." }))

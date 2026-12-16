@@ -20,6 +20,9 @@ export type {
   ReviewEvaluation,
   QualityMetrics,
   RegeneratedSection,
+  ReelScript,
+  ReelScene,
+  ReelSceneKind,
 } from "@/lib/ai/schemas"
 
 import type {
@@ -84,6 +87,7 @@ export type AIAction =
   | "affiliate_links"
   | "review"
   | "regenerate_section"
+  | "reel_script"
 
 // ---------------------------------------------------------------------------
 // Database rows

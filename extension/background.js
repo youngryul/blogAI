@@ -169,6 +169,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch((e) => sendResponse({ ok: false, message: e.message }))
     return true
   }
+  if (message?.type === "upload-clip") {
+    isAppUrl(sender.url)
+      .then((fromApp) => {
+        if (sender.id !== chrome.runtime.id || !fromApp) return { ok: false, message: "허용되지 않은 요청이에요." }
+        return uploadClip(message.payload)
+      })
+      .then(sendResponse)
+      .catch((e) => sendResponse({ ok: false, message: e.message }))
+    return true
+  }
   if (message?.type === "refresh-now") {
     refreshConnectProducts("manual")
       .then(sendResponse)
@@ -406,6 +416,11 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   if (sender.id !== chrome.runtime.id || !sender.tab) return false
   const tabId = sender.tab.id
 
+  if (message?.type === "clip-ready") {
+    clipWaiters.get(tabId)?.()
+    return false
+  }
+
   if (message?.type === "editor-ready") {
     editorWaiters.get(tabId)?.(sender.frameId ?? 0)
     return false
@@ -427,6 +442,56 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   }
   return false
 })
+
+// ---------------------------------------------------------------------------
+// 네이버 클립 업로드: 커넥트노트에서 만든 MP4 를 클립 크리에이터 업로드 화면에 넣어 둔다.
+// clip-uploader.js 가 파일 칸·설명란을 채우고, 업로드(게시) 버튼은 사용자가 직접 누른다.
+// ---------------------------------------------------------------------------
+const CLIP_UPLOAD_URL = "https://clipcreators.naver.com/"
+const MAX_CLIP_BYTES = 60 * 1024 * 1024
+const clipWaiters = new Map() // tabId → resolve()
+let uploadingClip = false
+
+function waitForClipPage(tabId, timeoutMs = 45_000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      clipWaiters.delete(tabId)
+      resolve(false)
+    }, timeoutMs)
+    clipWaiters.set(tabId, () => {
+      clearTimeout(timer)
+      clipWaiters.delete(tabId)
+      resolve(true)
+    })
+  })
+}
+
+function validClipPayload(payload) {
+  if (!payload || typeof payload.contentId !== "string" || !UUID.test(payload.contentId)) return false
+  if (typeof payload.dataUrl !== "string" || !payload.dataUrl.startsWith("data:video/mp4")) return false
+  if (payload.dataUrl.length > MAX_CLIP_BYTES * 1.37) return false
+  if (typeof payload.fileName !== "string" || !/\.mp4$/i.test(payload.fileName)) return false
+  return typeof payload.caption === "string" && typeof payload.title === "string"
+}
+
+async function uploadClip(payload) {
+  if (!validClipPayload(payload)) return { ok: false, message: "영상 파일이 올바르지 않아요 (MP4, 60MB 이하)." }
+  if (uploadingClip) return { ok: false, message: "다른 클립을 올리는 중이에요." }
+  uploadingClip = true
+  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000)
+  try {
+    const tab = await chrome.tabs.create({ url: CLIP_UPLOAD_URL, active: true })
+    const ready = await waitForClipPage(tab.id)
+    if (!ready) return { ok: false, message: "클립 크리에이터 화면이 열리지 않았어요. 네이버 로그인 상태를 확인하세요." }
+    const result = await chrome.tabs
+      .sendMessage(tab.id, { type: "cn-upload-clip", payload }, { frameId: 0 })
+      .catch((e) => ({ ok: false, message: e.message }))
+    return result ?? { ok: false, message: "응답이 없어요." }
+  } finally {
+    clearInterval(keepAlive)
+    uploadingClip = false
+  }
+}
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   setWriteSession(tabId, null).catch(() => {})

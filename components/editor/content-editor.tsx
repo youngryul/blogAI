@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { AlertCircle, Eye, Loader2, Plus, Save, Trash2, Wand2 } from "lucide-react"
+import { AlertCircle, Clapperboard, Eye, Loader2, Plus, Save, Trash2, Wand2 } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -376,6 +376,11 @@ function Editor({ contentId, bundle }: { contentId: string; bundle: ContentBundl
               }}
             >
               <Eye /> 미리보기
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/content/${contentId}/reel`}>
+              <Clapperboard /> 클립 영상
             </Link>
           </Button>
           <Button onClick={() => save()} disabled={saving || !dirty}>

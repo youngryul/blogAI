@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  Clapperboard,
   Copy,
   Download,
   Hash,
@@ -192,6 +193,20 @@ export function ContentPreview({ contentId }: { contentId: string }) {
 
         {/* 복사 패널 */}
         <aside className="space-y-4 lg:sticky lg:top-6 lg:h-fit">
+          <Card>
+            <CardHeader>
+              <CardTitle>네이버 클립(숏폼) 만들기</CardTitle>
+              <CardDescription>이 글의 상품으로 20~30초 모션그래픽 영상을 만들어 클립에 올려요.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline" className="w-full">
+                <Link href={`/content/${contentId}/reel`}>
+                  <Clapperboard /> 클립 영상 만들기
+                </Link>
+              </Button>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>네이버 블로그 자동 작성</CardTitle>

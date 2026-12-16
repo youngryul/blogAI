@@ -108,3 +108,7 @@ export type ContentUpdateInput = z.infer<typeof contentUpdateSchema>
 export const publishSchema = z.object({
   blogUrl: optionalUrl,
 })
+
+export const reelScriptRequestSchema = contentIdSchema.extend({
+  instruction: z.string().trim().max(500).optional().nullable(),
+})

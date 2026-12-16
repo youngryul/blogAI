@@ -176,3 +176,37 @@ export const regeneratedSectionSchema = z.object({
   body: z.string(),
 })
 export type RegeneratedSection = z.infer<typeof regeneratedSectionSchema>
+
+// 숏폼(네이버 클립/릴스) 대본 --------------------------------------------------------
+export const reelSceneKindSchema = z.enum(["problem", "benefit", "detail", "price", "recommend"])
+export type ReelSceneKind = z.infer<typeof reelSceneKindSchema>
+
+export const reelSceneSchema = z.object({
+  kind: reelSceneKindSchema,
+  /** 화면에 크게 뜨는 한 줄 (짧을수록 좋다) */
+  headline: z.string(),
+  /** 헤드라인 아래 보조 문구 */
+  subline: z.string(),
+  /** 장면 분위기를 살리는 이모지 1개 */
+  emoji: z.string(),
+  /** 사용할 이미지 번호 (제공된 이미지 목록 기준, 없으면 null) */
+  imageIndex: z.number().int().nullable(),
+  durationSec: z.number(),
+})
+export type ReelScene = z.infer<typeof reelSceneSchema>
+
+export const reelScriptSchema = z.object({
+  /** 첫 1~2초 안에 스크롤을 멈추게 하는 훅 */
+  hook: z.string(),
+  hookSub: z.string(),
+  scenes: z.array(reelSceneSchema),
+  cta: z.object({
+    headline: z.string(),
+    subline: z.string(),
+    button: z.string(),
+  }),
+  /** 네이버 클립 설명란 문구 */
+  caption: z.string(),
+  hashtags: z.array(z.string()),
+})
+export type ReelScript = z.infer<typeof reelScriptSchema>

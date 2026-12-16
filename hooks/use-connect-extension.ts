@@ -34,7 +34,20 @@ export interface WritePostPayload {
   blocks: WritePostBlock[]
 }
 
-const TIMEOUTS = { "issue-link": 90_000, "write-post": 5 * 60_000 } as const
+export interface UploadClipPayload {
+  contentId: string
+  /** MP4 파일 (data:video/mp4;base64,...) */
+  dataUrl: string
+  fileName: string
+  title: string
+  caption: string
+}
+
+export interface UploadClipResult extends ExtensionResult {
+  filled?: string[]
+}
+
+const TIMEOUTS = { "issue-link": 90_000, "write-post": 5 * 60_000, "upload-clip": 5 * 60_000 } as const
 
 interface ExtensionMessage {
   __connectnote_ext?: boolean
@@ -89,7 +102,12 @@ export function useConnectExtension() {
     [],
   )
 
-  return { available: version !== null, version, issueLink, writePost }
+  const uploadClip = useCallback(
+    (payload: UploadClipPayload) => request<UploadClipResult>("upload-clip", { payload }),
+    [],
+  )
+
+  return { available: version !== null, version, issueLink, writePost, uploadClip }
 }
 
 /** 버전 비교 (예: "0.5.0" >= "0.5.0") */
