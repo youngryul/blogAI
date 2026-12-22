@@ -45,10 +45,11 @@ export function scoreTitle(candidate: TitleCandidate, mainKeyword: string | null
 
   score += Math.min(candidate.keywordUsage.length, 3) * 4
 
-  // 클릭 유도 요소: 구체적 숫자, 손해 회피/이득 약속, 타깃 지목 (각 1회만 가산)
-  if (/\d/.test(title)) score += 8
-  if (CLICK_TRIGGER_PATTERNS.some((re) => re.test(title))) score += 8
-  if (TARGET_PATTERNS.some((re) => re.test(title))) score += 5
+  // 클릭 유도 요소: 타깃 지목, 구체적 숫자, 손해 회피/이득 약속 (각 1회만 가산)
+  // "사기 전에 꼭 볼 3가지" 같은 틀만 매번 뽑히면 글 제목이 서로 닮으므로, 독자 상황을 짚은 제목을 더 높게 본다
+  if (TARGET_PATTERNS.some((re) => re.test(title))) score += 10
+  if (/\d/.test(title)) score += 4
+  if (CLICK_TRIGGER_PATTERNS.some((re) => re.test(title))) score += 4
 
   const symbols = (title.match(/[!?~★☆♥|]/g) ?? []).length
   score -= symbols * 3

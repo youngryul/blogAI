@@ -27,6 +27,13 @@ export const REEL_THEMES: ReelTheme[] = [
   { id: "clean", name: "화이트", bgTop: "#f7f5f0", bgBottom: "#ece6da", accent: "#111111", accentText: "#ffffff" },
 ]
 
+/** 화면 구성. 모든 클립이 같은 모양이 되지 않게 콘텐츠마다 다른 기본값을 준다 */
+export const REEL_LAYOUTS = [
+  { id: "full", name: "꽉 찬 사진" },
+  { id: "card", name: "사진 카드" },
+] as const
+export type ReelLayoutId = (typeof REEL_LAYOUTS)[number]["id"]
+
 export type Segment =
   | { type: "hook"; start: number; end: number }
   | { type: "scene"; start: number; end: number; scene: ReelScene; index: number }
@@ -37,7 +44,7 @@ export interface Timeline {
   total: number
 }
 
-/** 장면 길이를 정리해 전체가 20~30초가 되게 맞춘다 */
+/** 장면 길이를 정리해 전체가 REEL_MIN_SEC~REEL_MAX_SEC 가 되게 맞춘다 */
 export function buildTimeline(script: ReelScript): Timeline {
   const scenes = script.scenes.filter((s) => s.headline.trim())
   const raw = scenes.map((s) => Math.min(4.5, Math.max(2.2, Number(s.durationSec) || 3)))
@@ -64,8 +71,11 @@ export interface RenderInput {
   timeline: Timeline
   images: (ImageBitmap | HTMLImageElement | null)[]
   theme: ReelTheme
+  layout: ReelLayoutId
   productName: string
   price: number | null
+  /** 구매 링크가 있을 때만 '설명란 링크' 안내를 띄운다 */
+  hasLink: boolean
   fontFamily: string
 }
 
@@ -229,9 +239,10 @@ function textColors(theme: ReelTheme) {
   return { main: light ? "#111111" : "#ffffff", sub: light ? "rgba(17,17,17,0.72)" : "rgba(255,255,255,0.82)" }
 }
 
-function drawChrome(ctx: CanvasRenderingContext2D, t: number, input: RenderInput) {
+/** onPhoto: 상단이 사진 위에 겹칠 때 — 밝은 테마에서도 읽히게 흰 글자를 쓴다 */
+function drawChrome(ctx: CanvasRenderingContext2D, t: number, input: RenderInput, onPhoto: boolean) {
   const { timeline, theme, fontFamily } = input
-  const colors = textColors(theme)
+  const colors = onPhoto ? { main: "#ffffff" } : textColors(theme)
   // 상단 진행 막대 (스토리처럼 장면 수만큼)
   const n = timeline.segments.length
   const gap = 10
@@ -268,7 +279,7 @@ function drawChrome(ctx: CanvasRenderingContext2D, t: number, input: RenderInput
   while (ctx.measureText(name).width > maxName - 36 && name.length > 2) name = name.slice(0, -1)
   if (name !== input.productName) name = `${name.slice(0, -1)}…`
   const nw = Math.min(maxName, ctx.measureText(name).width + 36)
-  ctx.fillStyle = withAlpha(colors.main === "#ffffff" ? "#ffffff" : "#000000", 0.14)
+  ctx.fillStyle = onPhoto ? "rgba(0,0,0,0.45)" : withAlpha(colors.main === "#ffffff" ? "#ffffff" : "#000000", 0.14)
   roundRect(ctx, 48 + lw + 16, 92, nw, 56, 14)
   ctx.fill()
   ctx.fillStyle = colors.main
@@ -318,10 +329,18 @@ const KIND_LABEL: Record<ReelScene["kind"], string> = {
 // ---------------------------------------------------------------------------
 // 구간별 그리기
 // ---------------------------------------------------------------------------
+/** 훅에 깔 이미지: 대본이 고른 것 → 없으면(예전 대본 포함) 첫 이미지 */
+function hookImage({ script, images }: RenderInput) {
+  const chosen = script.hookImageIndex != null ? images[script.hookImageIndex] : null
+  return chosen ?? images.find(Boolean) ?? null
+}
+
 function drawHook(ctx: CanvasRenderingContext2D, local: number, dur: number, input: RenderInput) {
-  const { script, images, theme, fontFamily } = input
+  const { script, theme, fontFamily, layout } = input
   const colors = textColors(theme)
-  const img = images.find(Boolean) ?? null
+  const img = hookImage(input)
+  // 문구 세로 위치: 구성마다 달라 첫 화면(썸네일)이 서로 닮지 않는다
+  const centerY = layout === "full" ? 0.58 : 0.42
   const out = easeInCubic(span(local, dur - 0.25, dur))
 
   ctx.save()
@@ -330,28 +349,30 @@ function drawHook(ctx: CanvasRenderingContext2D, local: number, dur: number, inp
     // 전체 화면 이미지 + 펀치 줌
     const punch = 1.25 - 0.17 * easeOutCubic(span(local, 0, 0.6)) + local * 0.02
     ctx.save()
-    ctx.globalAlpha *= 0.9
     drawCover(ctx, img, 0, 0, REEL_WIDTH, REEL_HEIGHT, punch)
     ctx.restore()
+    // 글자 뒤만 어둡게 해서 상품 사진은 밝게 남긴다
     const shade = ctx.createLinearGradient(0, 0, 0, REEL_HEIGHT)
     shade.addColorStop(0, "rgba(0,0,0,0.35)")
-    shade.addColorStop(0.45, "rgba(0,0,0,0.55)")
-    shade.addColorStop(1, "rgba(0,0,0,0.85)")
+    shade.addColorStop(centerY - 0.24, "rgba(0,0,0,0.15)")
+    shade.addColorStop(centerY - 0.08, "rgba(0,0,0,0.6)")
+    shade.addColorStop(centerY + 0.15, "rgba(0,0,0,0.6)")
+    shade.addColorStop(1, "rgba(0,0,0,0.7)")
     ctx.fillStyle = shade
     ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT)
   }
   const mainColor = img ? "#ffffff" : colors.main
   const subColor = img ? "rgba(255,255,255,0.85)" : colors.sub
 
-  // 큰 훅 문구: 튀어나오듯 등장 + 살짝 흔들림
+  // 큰 훅 문구: 첫 프레임(썸네일)부터 보이게 하고, 살짝 커지며 강조한다
   const fit = fitText(ctx, script.hook, (s) => `700 ${s}px ${fontFamily}`, REEL_WIDTH - 140, 3, 132, 84)
-  const pop = easeOutBack(span(local, 0.05, 0.5))
+  const pop = 0.9 + 0.1 * easeOutBack(span(local, 0, 0.35))
   const shake = local < 0.9 ? Math.sin(local * 60) * (1 - span(local, 0.4, 0.9)) * 6 : 0
   const blockH = fit.lines.length * fit.size * 1.15
-  const top = REEL_HEIGHT * 0.42 - blockH / 2
+  const top = REEL_HEIGHT * centerY - blockH / 2
 
   // 형광펜 바
-  const barP = easeOutCubic(span(local, 0.35, 0.8))
+  const barP = easeOutCubic(span(local, 0.1, 0.45))
   ctx.fillStyle = withAlpha(theme.accent, 0.9)
   const lastLine = fit.lines[fit.lines.length - 1] ?? ""
   ctx.font = `700 ${fit.size}px ${fontFamily}`
@@ -374,17 +395,7 @@ function drawHook(ctx: CanvasRenderingContext2D, local: number, dur: number, inp
 
   if (script.hookSub.trim()) {
     const sub = fitText(ctx, script.hookSub, (s) => `500 ${s}px ${fontFamily}`, REEL_WIDTH - 180, 2, 58, 44)
-    drawRisingLines(ctx, sub.lines, sub.size, `500 ${sub.size}px ${fontFamily}`, REEL_WIDTH / 2, top + blockH + 70, local, 0.55, subColor)
-  }
-
-  // 아래로 넘기라는 신호
-  const cue = span(local, 1.2, 1.6)
-  if (cue > 0) {
-    ctx.globalAlpha *= cue * (0.6 + 0.4 * Math.sin(local * 6))
-    ctx.font = `500 36px ${fontFamily}`
-    ctx.fillStyle = subColor
-    ctx.textAlign = "center"
-    ctx.fillText("끝까지 보면 정리돼요 👀", REEL_WIDTH / 2, REEL_HEIGHT - 260)
+    drawRisingLines(ctx, sub.lines, sub.size, `500 ${sub.size}px ${fontFamily}`, REEL_WIDTH / 2, top + blockH + 60, local, 0.25, subColor)
   }
   ctx.restore()
 }
@@ -397,7 +408,8 @@ function drawScene(
   input: RenderInput,
 ) {
   const { scene } = seg
-  const { images, theme, fontFamily, price } = input
+  const { images, theme, fontFamily, price, layout } = input
+  const full = layout === "full"
   const colors = textColors(theme)
   const img = scene.imageIndex != null ? (images[scene.imageIndex] ?? null) : null
   const enter = easeOutCubic(span(local, 0, 0.45))
@@ -407,29 +419,35 @@ function drawScene(
   ctx.save()
   ctx.globalAlpha = 1 - out
 
-  // 이미지 카드
-  const cardW = 880
-  const cardH = 880
-  const cardX = (REEL_WIDTH - cardW) / 2 + (1 - enter) * 220 * dir - out * 120 * dir
-  const cardY = 250 + (1 - enter) * 60
-  const tilt = (1 - enter) * 0.06 * dir
+  // 사진 영역 — full: 화면 위쪽을 끝까지 채움 / card: 둥근 카드가 옆에서 들어옴
+  const cardW = full ? REEL_WIDTH : 820
+  const cardH = full ? 1120 : 820
+  const cardX = full ? 0 : (REEL_WIDTH - cardW) / 2 + (1 - enter) * 220 * dir - out * 120 * dir
+  const cardY = full ? 0 : 190 + (1 - enter) * 60
+  const radius = full ? 0 : 56
+  const tilt = full ? 0 : (1 - enter) * 0.06 * dir
   ctx.save()
   ctx.translate(cardX + cardW / 2, cardY + cardH / 2)
   ctx.rotate(tilt)
-  ctx.scale(1 - out * 0.06, 1 - out * 0.06)
+  if (!full) ctx.scale(1 - out * 0.06, 1 - out * 0.06)
   ctx.translate(-cardW / 2, -cardH / 2)
-  ctx.shadowColor = "rgba(0,0,0,0.45)"
-  ctx.shadowBlur = 60
-  ctx.shadowOffsetY = 24
-  roundRect(ctx, 0, 0, cardW, cardH, 56)
+  if (!full) {
+    ctx.shadowColor = "rgba(0,0,0,0.45)"
+    ctx.shadowBlur = 60
+    ctx.shadowOffsetY = 24
+  }
+  roundRect(ctx, 0, 0, cardW, cardH, radius)
   ctx.fillStyle = withAlpha(theme.accent, 0.25)
   ctx.fill()
   ctx.shadowColor = "transparent"
   ctx.save()
-  roundRect(ctx, 0, 0, cardW, cardH, 56)
+  roundRect(ctx, 0, 0, cardW, cardH, radius)
   ctx.clip()
   if (img) {
-    drawCover(ctx, img, 0, 0, cardW, cardH, 1.04 + (local / dur) * 0.1, dir * 0.4 * (local / dur - 0.5), 0)
+    // 장면마다 확대·축소를 번갈아 써서 정지 사진도 움직이는 영상처럼 보이게 한다
+    const progress = local / dur
+    const zoom = full ? 1.05 + (dir > 0 ? progress : 1 - progress) * 0.14 + (1 - enter) * 0.12 : 1.04 + progress * 0.1
+    drawCover(ctx, img, 0, 0, cardW, cardH, zoom, dir * 0.5 * (progress - 0.5), 0)
   } else {
     const g = ctx.createLinearGradient(0, 0, cardW, cardH)
     g.addColorStop(0, withAlpha(theme.accent, 0.9))
@@ -441,12 +459,27 @@ function drawScene(
     ctx.textBaseline = "middle"
     ctx.fillText(scene.emoji, cardW / 2, cardH / 2 + 20)
   }
+  if (full) {
+    // 위: 광고 표시·상품명이 읽히게 / 아래: 글자 영역으로 자연스럽게 이어지게
+    const topShade = ctx.createLinearGradient(0, 0, 0, 260)
+    topShade.addColorStop(0, "rgba(0,0,0,0.5)")
+    topShade.addColorStop(1, "rgba(0,0,0,0)")
+    ctx.fillStyle = topShade
+    ctx.fillRect(0, 0, cardW, 260)
+    const fade = ctx.createLinearGradient(0, cardH - 240, 0, cardH)
+    fade.addColorStop(0, withAlpha(theme.bgBottom, 0))
+    fade.addColorStop(1, withAlpha(theme.bgBottom, 1))
+    ctx.fillStyle = fade
+    ctx.fillRect(0, cardH - 240, cardW, 240)
+  }
   ctx.restore()
-  // 테두리 하이라이트
-  ctx.lineWidth = 6
-  ctx.strokeStyle = withAlpha(theme.accent, 0.9)
-  roundRect(ctx, 3, 3, cardW - 6, cardH - 6, 54)
-  ctx.stroke()
+  if (!full) {
+    // 테두리 하이라이트
+    ctx.lineWidth = 6
+    ctx.strokeStyle = withAlpha(theme.accent, 0.9)
+    roundRect(ctx, 3, 3, cardW - 6, cardH - 6, 54)
+    ctx.stroke()
+  }
   ctx.restore()
 
   // 이모지 스티커 (이미지가 있을 때만, 카드 모서리에 팝)
@@ -454,7 +487,8 @@ function drawScene(
     const pop = easeOutBack(span(local, 0.3, 0.7))
     const wobble = Math.sin(local * 4) * 0.08
     ctx.save()
-    ctx.translate(cardX + (dir > 0 ? cardW - 40 : 40), cardY + 40)
+    if (full) ctx.translate(dir > 0 ? REEL_WIDTH - 150 : 150, 880)
+    else ctx.translate(cardX + (dir > 0 ? cardW - 40 : 40), cardY + 40)
     ctx.rotate(wobble)
     ctx.scale(pop, pop)
     ctx.beginPath()
@@ -476,7 +510,8 @@ function drawScene(
   const chipP = easeOutCubic(span(local, 0.15, 0.5))
   ctx.font = `700 38px ${fontFamily}`
   const chipW = ctx.measureText(label).width + 48
-  const chipY = 1210
+  // 클립 화면 아래쪽은 제목·버튼이 덮으므로 글자를 되도록 위로 올린다
+  const chipY = 1060
   ctx.save()
   ctx.globalAlpha *= chipP
   ctx.fillStyle = theme.accent
@@ -496,7 +531,7 @@ function drawScene(
     head.size,
     `700 ${head.size}px ${fontFamily}`,
     REEL_WIDTH / 2,
-    1310,
+    1150,
     local,
     0.2,
     colors.main,
@@ -534,7 +569,7 @@ function drawCta(ctx: CanvasRenderingContext2D, local: number, input: RenderInpu
   // 상품 사진 원형 썸네일 + 회전하는 링
   const enter = easeOutBack(span(local, 0, 0.5))
   const cx = REEL_WIDTH / 2
-  const cy = 600
+  const cy = 500
   const r = 270
   ctx.save()
   ctx.translate(cx, cy)
@@ -565,7 +600,7 @@ function drawCta(ctx: CanvasRenderingContext2D, local: number, input: RenderInpu
   ctx.restore()
 
   const head = fitText(ctx, script.cta.headline, (s) => `700 ${s}px ${fontFamily}`, REEL_WIDTH - 120, 2, 116, 80)
-  const afterHead = drawRisingLines(ctx, head.lines, head.size, `700 ${head.size}px ${fontFamily}`, cx, 990, local, 0.25, colors.main, 1.12)
+  const afterHead = drawRisingLines(ctx, head.lines, head.size, `700 ${head.size}px ${fontFamily}`, cx, 850, local, 0.25, colors.main, 1.12)
   const sub = fitText(ctx, script.cta.subline, (s) => `500 ${s}px ${fontFamily}`, REEL_WIDTH - 160, 2, 54, 42)
   const afterSub = drawRisingLines(ctx, sub.lines, sub.size, `500 ${sub.size}px ${fontFamily}`, cx, afterHead + 24, local, 0.45, colors.sub)
 
@@ -574,7 +609,7 @@ function drawCta(ctx: CanvasRenderingContext2D, local: number, input: RenderInpu
   const pulse = 1 + Math.sin(local * 5.5) * 0.035 * span(local, 1.0, 1.3)
   const btnW = 760
   const btnH = 150
-  const btnY = Math.max(afterSub + 70, 1380)
+  const btnY = Math.max(afterSub + 60, 1200)
   ctx.save()
   ctx.translate(cx, btnY + btnH / 2)
   ctx.scale(btnP * pulse, btnP * pulse)
@@ -611,7 +646,7 @@ function drawCta(ctx: CanvasRenderingContext2D, local: number, input: RenderInpu
   }
 
   // 설명란 링크 안내 + 튀는 화살표
-  const arrowP = span(local, 1.0, 1.3)
+  const arrowP = input.hasLink ? span(local, 0.9, 1.2) : 0
   if (arrowP > 0) {
     const bounce = Math.abs(Math.sin(local * 4)) * 26
     ctx.save()
@@ -620,10 +655,10 @@ function drawCta(ctx: CanvasRenderingContext2D, local: number, input: RenderInpu
     ctx.textAlign = "center"
     ctx.textBaseline = "top"
     ctx.fillStyle = colors.main
-    ctx.fillText("구매 링크는 설명란에 있어요", cx, btnY + btnH + 90)
+    ctx.fillText("구매 링크는 설명란에 있어요", cx, btnY + btnH + 50)
     ctx.font = `700 90px ${fontFamily}`
     ctx.fillStyle = theme.accent
-    ctx.fillText("↓", cx, btnY + btnH + 160 + bounce)
+    ctx.fillText("↓", cx, btnY + btnH + 110 + bounce)
     ctx.restore()
   }
 }
@@ -653,7 +688,8 @@ export function drawReelFrame(ctx: CanvasRenderingContext2D, t: number, input: R
     ctx.fillRect(0, 0, REEL_WIDTH, REEL_HEIGHT)
   }
 
-  drawChrome(ctx, time, input)
+  const onPhoto = seg.type === "hook" ? hookImage(input) != null : seg.type === "scene" && input.layout === "full"
+  drawChrome(ctx, time, input, onPhoto)
   ctx.restore()
 }
 

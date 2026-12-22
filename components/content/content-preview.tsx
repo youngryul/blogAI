@@ -196,7 +196,7 @@ export function ContentPreview({ contentId }: { contentId: string }) {
           <Card>
             <CardHeader>
               <CardTitle>네이버 클립(숏폼) 만들기</CardTitle>
-              <CardDescription>이 글의 상품으로 20~30초 모션그래픽 영상을 만들어 클립에 올려요.</CardDescription>
+              <CardDescription>이 글의 상품으로 15~22초 모션그래픽 영상을 만들어 클립에 올려요.</CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline" className="w-full">

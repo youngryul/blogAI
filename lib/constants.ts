@@ -129,6 +129,7 @@ export const REVIEW_ISSUE_LABELS: Record<ReviewIssueType, string> = {
   long_paragraph: "긴 문단",
   missing_disclosure: "경제적 이해관계 표시 누락",
   medical_claim: "의학적 효능 단정",
+  thin_content: "알맹이 없는 내용",
   other: "기타",
 }
 

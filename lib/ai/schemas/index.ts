@@ -36,6 +36,12 @@ export const keywordAnalysisSchema = z.object({
 })
 export type KeywordAnalysis = z.infer<typeof keywordAnalysisSchema>
 
+/** AI 응답용: 검색 비율을 비교할 메인 키워드 대안을 함께 받는다. (대안은 비교 결과로만 저장) */
+export const keywordAnalysisDraftSchema = keywordAnalysisSchema.extend({
+  alternativeKeywords: z.array(z.string()),
+})
+export type KeywordAnalysisDraft = z.infer<typeof keywordAnalysisDraftSchema>
+
 // STEP 4. 콘텐츠 전략 ---------------------------------------------------------
 export const contentStrategySchema = z.object({
   primaryAngle: z.string(),
@@ -135,6 +141,7 @@ export const reviewIssueTypeSchema = z.enum([
   "long_paragraph",
   "missing_disclosure",
   "medical_claim",
+  "thin_content",
   "other",
 ])
 export type ReviewIssueType = z.infer<typeof reviewIssueTypeSchema>
@@ -199,6 +206,8 @@ export const reelScriptSchema = z.object({
   /** 첫 1~2초 안에 스크롤을 멈추게 하는 훅 */
   hook: z.string(),
   hookSub: z.string(),
+  /** 훅(첫 화면·썸네일)에 깔 이미지 번호 */
+  hookImageIndex: z.number().int().nullable(),
   scenes: z.array(reelSceneSchema),
   cta: z.object({
     headline: z.string(),

@@ -20,11 +20,11 @@ export function reelImageList(
   return list
 }
 
-/** 영상 길이 기준 (네이버 클립 권장 숏폼 길이 안에서 20~30초) */
-export const REEL_MIN_SEC = 20
-export const REEL_MAX_SEC = 30
-export const REEL_HOOK_SEC = 3
-export const REEL_CTA_SEC = 4.5
+/** 영상 길이 기준 — 자막만으로 보는 영상이라 끝까지 볼 수 있게 짧게 잡는다 */
+export const REEL_MIN_SEC = 15
+export const REEL_MAX_SEC = 22
+export const REEL_HOOK_SEC = 2
+export const REEL_CTA_SEC = 3.5
 
 /** 네이버 클립 해시태그 최대 개수 */
 export const CLIP_MAX_HASHTAGS = 5

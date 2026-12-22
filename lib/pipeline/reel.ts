@@ -46,7 +46,7 @@ export async function generateReelScript(ctx: StepContext, instruction: string |
     mock: () => mockReelScript(product.name, images.length, product.price),
     validate: (value) => {
       const problems: string[] = []
-      if (value.scenes.length < 3 || value.scenes.length > 7) problems.push("scenes 는 4~6개로 작성하세요.")
+      if (value.scenes.length < 3 || value.scenes.length > 7) problems.push("scenes 는 4~5개로 작성하세요.")
       const total = REEL_HOOK_SEC + REEL_CTA_SEC + value.scenes.reduce((sum, s) => sum + s.durationSec, 0)
       if (total < REEL_MIN_SEC - 1 || total > REEL_MAX_SEC + 1) {
         problems.push(`전체 길이가 ${total.toFixed(1)}초입니다. 장면 durationSec 합계를 조정해 ${REEL_MIN_SEC}~${REEL_MAX_SEC}초로 맞추세요.`)
@@ -60,14 +60,16 @@ export async function generateReelScript(ctx: StepContext, instruction: string |
   })
 
   // 이미지 번호가 범위를 벗어나면 비운다
+  const validIndex = (index: number | null) => (index != null && index >= 0 && index < images.length ? index : null)
   return {
     ...script,
+    hookImageIndex: validIndex(script.hookImageIndex),
     hashtags: normalizeClipHashtags(script.hashtags),
     caption: cleanClipCaption(script.caption),
     category: (CLIP_CATEGORIES as readonly string[]).includes(script.category.trim()) ? script.category.trim() : "쇼핑",
     scenes: script.scenes.map((s) => ({
       ...s,
-      imageIndex: s.imageIndex != null && s.imageIndex >= 0 && s.imageIndex < images.length ? s.imageIndex : null,
+      imageIndex: validIndex(s.imageIndex),
     })),
   }
 }
@@ -78,6 +80,7 @@ function mockReelScript(name: string, imageCount: number, price: number | null):
   return {
     hook: "아직도 이걸로 고민해요?",
     hookSub: `${short} 하나면 달라져요`,
+    hookImageIndex: img(1),
     scenes: [
       { kind: "problem", headline: "매일 반복되는 불편", subline: "작은 스트레스가 쌓이고 있다면", emoji: "😩", imageIndex: img(0), durationSec: 3 },
       { kind: "benefit", headline: "간편함이 달라요", subline: "준비부터 정리까지 더 빠르게", emoji: "⚡", imageIndex: img(1), durationSec: 3.5 },

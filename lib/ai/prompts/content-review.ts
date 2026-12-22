@@ -43,6 +43,7 @@ const OPTIMIZE_RULES = `
 - imagePrompt, imageUrl 은 입력값 그대로 둔다.
 - disclosure 는 입력값을 한 글자도 바꾸지 않는다. 비어 있으면 issues 에 missing_disclosure 로 보고만 한다.
 - 문제가 있는 문장만 최소한으로 고친다. 문제없는 문장은 그대로 둔다.
+- 단, thin_content 인 부분은 판단 기준·확인 방법·상황별 선택처럼 바로 써먹을 수 있는 내용으로 다시 쓴다.
 - 제목은 검색 의도와 크게 어긋날 때만 수정한다.
 - 입력 정보에 없는 사실을 새로 추가하지 않는다.
 `.trim()
@@ -74,10 +75,11 @@ ${input.mode === "optimize" ? OPTIMIZE_TASK : EVALUATE_TASK}
 11. 지나치게 긴 문단 (long_paragraph) — 5문장 이상
 12. 경제적 이해관계 문구 존재 여부 (missing_disclosure)
 13. 의학적 효능 단정 (medical_claim)
+14. 알맹이 없는 내용 (thin_content) — 어느 상품에나 통하는 말, 방법 없이 "확인하세요"로 끝나는 조언, 앞 내용 반복, 제목이 약속한 답이 본문에 없는 경우
 
 [평가]
 - metrics 각 항목은 0~100 정수:
-  searchIntentFit(검색 의도 적합도), keywordNaturalness(키워드 자연스러움), titleFit(제목 적합도),
+  searchIntentFit(검색 의도 적합도 — 독자 질문에 구체적으로 답하지 못하거나 thin_content 가 있으면 크게 감점), keywordNaturalness(키워드 자연스러움), titleFit(제목 적합도),
   readability(본문 가독성), productAccuracy(상품 정보 정확성 — 입력 정보 밖의 주장이 있으면 크게 감점),
   adTone(설득 품질 — 허위·과장 없이 공감·이득·걱정 해소로 자연스럽게 구매 욕구를 만들수록 높음, 근거 없는 과장은 크게 감점),
   ctaAppropriateness(CTA 적절성 — 링크 직전에 클릭할 이유가 분명하고 압박 없이 행동을 유도할수록 높음)

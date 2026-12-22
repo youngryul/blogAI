@@ -36,16 +36,28 @@ import { apiFetch, errorMessage } from "@/lib/api/client"
 import { copyText } from "@/lib/clipboard"
 import type { ReelScene, ReelScript } from "@/lib/ai/schemas"
 import { encodeReelVideo, canEncodeVideo } from "@/lib/reel/encode"
-import { CLIP_CATEGORIES, CLIP_MAX_HASHTAGS, cleanClipCaption, normalizeClipHashtags, reelImageList } from "@/lib/reel/images"
+import {
+  CLIP_CATEGORIES,
+  CLIP_MAX_HASHTAGS,
+  REEL_CTA_SEC,
+  REEL_HOOK_SEC,
+  REEL_MAX_SEC,
+  REEL_MIN_SEC,
+  cleanClipCaption,
+  normalizeClipHashtags,
+  reelImageList,
+} from "@/lib/reel/images"
 import { MUSIC_STYLES, renderMusic } from "@/lib/reel/music"
 import {
   REEL_FPS,
   REEL_HEIGHT,
+  REEL_LAYOUTS,
   REEL_THEMES,
   REEL_WIDTH,
   buildTimeline,
   drawReelFrame,
   ensureFonts,
+  type ReelLayoutId,
   type RenderInput,
 } from "@/lib/reel/render"
 
@@ -59,8 +71,22 @@ const SCENE_KINDS: { value: ReelScene["kind"]; label: string }[] = [
 
 interface Settings {
   themeId: string
+  layoutId: ReelLayoutId
   musicOn: boolean
   musicId: string
+}
+
+/** 콘텐츠마다 다른 색·구성·음악으로 시작한다 (같은 콘텐츠는 항상 같은 값) */
+function defaultSettings(contentId: string): Settings {
+  let hash = 0
+  for (const ch of contentId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  const pick = <T,>(items: readonly T[], divisor: number) => items[Math.floor(hash / divisor) % items.length]
+  return {
+    themeId: pick(REEL_THEMES, 1).id,
+    layoutId: pick(REEL_LAYOUTS, REEL_THEMES.length).id,
+    musicOn: true,
+    musicId: pick(MUSIC_STYLES, REEL_THEMES.length * REEL_LAYOUTS.length).id,
+  }
 }
 
 const storageKey = (contentId: string) => `connectnote:reel:${contentId}`
@@ -99,7 +125,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
   const canUpload = versionAtLeast(extension.version, "0.8.0")
 
   const [script, setScript] = useState<ReelScript | null>(null)
-  const [settings, setSettings] = useState<Settings>({ themeId: REEL_THEMES[0].id, musicOn: true, musicId: MUSIC_STYLES[0].id })
+  const [settings, setSettings] = useState<Settings>(() => defaultSettings(contentId))
   const [hydrated, setHydrated] = useState(false)
   const [instruction, setInstruction] = useState("")
   const [generating, setGenerating] = useState(false)
@@ -124,6 +150,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
     if (saved.script)
       setScript({
         ...saved.script,
+        hookImageIndex: saved.script.hookImageIndex ?? null,
         category: saved.script.category || "쇼핑",
         hashtags: normalizeClipHashtags(saved.script.hashtags ?? []),
         caption: cleanClipCaption(saved.script.caption ?? ""),
@@ -164,11 +191,13 @@ export function ReelStudio({ contentId }: { contentId: string }) {
       timeline,
       images: bitmaps,
       theme,
+      layout: settings.layoutId,
       productName: bundle.product.name,
       price: bundle.product.price,
+      hasLink: Boolean(bundle.product.affiliate_url?.trim()),
       fontFamily,
     }
-  }, [script, timeline, bundle, bitmaps, theme, fontFamily])
+  }, [script, timeline, bundle, bitmaps, theme, settings.layoutId, fontFamily])
 
   // 대본이 바뀌면 이전에 만든 영상은 낡은 것이 된다
   useEffect(() => {
@@ -434,7 +463,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-muted p-6 text-center">
                 <Clapperboard className="size-10 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  AI 가 상품 정보와 블로그 이미지로 20~30초 숏폼 대본을 짜고, 모션그래픽 영상으로 만들어요.
+                  AI 가 상품 정보와 블로그 이미지로 {REEL_MIN_SEC}~{REEL_MAX_SEC}초 숏폼 대본을 짜고, 모션그래픽 영상으로 만들어요.
                 </p>
               </div>
             )}
@@ -483,7 +512,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                 <Sparkles className="size-4" /> 1. 숏폼 대본 만들기
               </CardTitle>
               <CardDescription>
-                훅(3초) → 공감·이점·걱정 해소 장면 → 구매 유도(CTA) 순서로 20~30초 대본을 만듭니다. 사용 후기처럼 지어내지 않고 소개·검토
+                훅({REEL_HOOK_SEC}초) → 이점·사용 장면·걱정 해소 → 구매 유도(CTA) 순서로 {REEL_MIN_SEC}~{REEL_MAX_SEC}초 대본을 만듭니다. 사용 후기처럼 지어내지 않고 소개·검토
                 톤으로 씁니다.
               </CardDescription>
             </CardHeader>
@@ -511,7 +540,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                 <CardDescription>고친 내용은 미리보기에 바로 반영되고, 이 브라우저에 자동 저장돼요.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label className="text-xs">색상 테마</Label>
                     <div className="flex gap-1.5">
@@ -530,6 +559,24 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                         />
                       ))}
                     </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">화면 구성</Label>
+                    <Select
+                      value={settings.layoutId}
+                      onValueChange={(v) => setSettings((s) => ({ ...s, layoutId: v as ReelLayoutId }))}
+                    >
+                      <SelectTrigger className="h-8 w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REEL_LAYOUTS.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="flex items-center gap-1 text-xs">
@@ -562,13 +609,31 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                 </div>
 
                 <div className="space-y-2 rounded-lg border p-3">
-                  <p className="text-xs font-semibold text-muted-foreground">훅 (0~3초) — 스크롤을 멈추게 하는 첫 문장</p>
+                  <p className="text-xs font-semibold text-muted-foreground">훅 (0~{REEL_HOOK_SEC}초) — 첫 화면이 썸네일처럼 보여요</p>
                   <Input value={script.hook} onChange={(e) => setScript({ ...script, hook: e.target.value })} placeholder="훅" />
                   <Input
                     value={script.hookSub}
                     onChange={(e) => setScript({ ...script, hookSub: e.target.value })}
                     placeholder="훅 보조 문구"
                   />
+                  {images.length > 0 && (
+                    <Select
+                      value={script.hookImageIndex == null ? "auto" : String(script.hookImageIndex)}
+                      onValueChange={(v) => setScript({ ...script, hookImageIndex: v === "auto" ? null : Number(v) })}
+                    >
+                      <SelectTrigger className="h-8 w-full" aria-label="훅 배경 이미지">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">배경 이미지 자동 (첫 번째)</SelectItem>
+                        {images.map((img, i) => (
+                          <SelectItem key={img.url} value={String(i)}>
+                            {i + 1}. {img.label.slice(0, 30)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
 
                 {script.scenes.map((scene, index) => (
@@ -643,7 +708,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                 )}
 
                 <div className="space-y-2 rounded-lg border border-primary/40 p-3">
-                  <p className="text-xs font-semibold text-muted-foreground">구매 유도 (마지막 4.5초)</p>
+                  <p className="text-xs font-semibold text-muted-foreground">구매 유도 (마지막 {REEL_CTA_SEC}초)</p>
                   <Input
                     value={script.cta.headline}
                     onChange={(e) => setScript({ ...script, cta: { ...script.cta, headline: e.target.value } })}
@@ -668,7 +733,7 @@ export function ReelStudio({ contentId }: { contentId: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>3. MP4 만들기 · 네이버 클립에 올리기</CardTitle>
-                <CardDescription>1080×1920 세로 MP4(H.264{settings.musicOn ? " + AAC 음악" : ""})로 만들어요. 30초 영상 기준 10~30초 걸려요.</CardDescription>
+                <CardDescription>1080×1920 세로 MP4(H.264{settings.musicOn ? " + AAC 음악" : ""})로 만들어요. 보통 10~30초 걸려요.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {rendering !== null ? (
@@ -768,6 +833,8 @@ export function ReelStudio({ contentId }: { contentId: string }) {
                   <AlertTitle>올리기 전에 확인하세요</AlertTitle>
                   <AlertDescription className="space-y-1 text-xs">
                     <p>· 영상 왼쪽 위에 &lsquo;광고&rsquo; 표시가 들어가 있어요. 클립 업로드 화면의 유료 광고 표시 옵션도 켜 주세요.</p>
+                    <p>· AI로 만든 이미지가 들어갔다면 업로드 화면의 &lsquo;AI 활용 설정&rsquo;도 켜 주세요.</p>
+                    <p>· 색·구성·음악과 문구가 영상마다 비슷하면 양산형 콘텐츠로 분류될 수 있어요. 직접 찍은 사진을 넣으면 가장 좋아요.</p>
                     <p>· 클립에서 쇼핑 커넥트 상품 태그(상품 연결)를 지원하면 이 상품을 연결하면 클릭률이 가장 높아요.</p>
                     <p>· 업로드 버튼은 직접 눌러 주세요. 커넥트노트는 대신 게시하지 않아요.</p>
                   </AlertDescription>
