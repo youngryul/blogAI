@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { isAdminEmail } from "@/lib/admin/auth"
 import { ApiError } from "@/lib/api/errors"
 import { CREDIT_COSTS, type CreditReason, type CreditSummary } from "@/lib/credits/plans"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -26,6 +27,11 @@ export function actionCharge(reason: CreditReason, contentId: string | null): Cr
 
 export function isCreditsEnabled(): boolean {
   return process.env.CREDITS_DISABLED !== "true"
+}
+
+/** 관리자 계정은 크레딧을 차감하지 않는다 */
+export function hasUnlimitedCredits(email: string | null | undefined): boolean {
+  return isAdminEmail(email)
 }
 
 interface ConsumeResult {
@@ -69,12 +75,15 @@ export async function refundCredits(userId: string, key: string): Promise<void> 
 }
 
 /** 화면 표시용 잔액. 마이그레이션 전이거나 실패하면 null */
-export async function getCreditSummary(supabase: SupabaseClient): Promise<CreditSummary | null> {
+export async function getCreditSummary(
+  supabase: SupabaseClient,
+  email: string | null | undefined,
+): Promise<CreditSummary | null> {
   if (!isCreditsEnabled()) return null
   const { data, error } = await supabase.rpc("get_credit_summary")
   if (error) {
     console.warn("[credits] summary failed:", error.message)
     return null
   }
-  return data as CreditSummary
+  return { ...(data as Omit<CreditSummary, "unlimited">), unlimited: hasUnlimitedCredits(email) }
 }

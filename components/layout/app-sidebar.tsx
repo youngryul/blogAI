@@ -90,8 +90,10 @@ export function AppSidebar({
           className="mx-3 mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs hover:bg-muted"
         >
           <Coins className="size-3.5 text-amber-500" />
-          <span className="text-muted-foreground">{PLANS[credits.plan]?.label ?? credits.plan}</span>
-          <span className="ml-auto font-semibold tabular-nums">{credits.balance.toLocaleString()} 크레딧</span>
+          <span className="text-muted-foreground">{credits.unlimited ? "관리자" : (PLANS[credits.plan]?.label ?? credits.plan)}</span>
+          <span className="ml-auto font-semibold tabular-nums">
+            {credits.unlimited ? "무제한" : `${credits.balance.toLocaleString()} 크레딧`}
+          </span>
         </Link>
       )}
 

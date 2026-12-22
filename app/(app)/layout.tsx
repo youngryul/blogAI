@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const mockMode = isAIMockMode()
   const isAdmin = isAdminEmail(data.user.email)
   const [credits, pendingPurchases] = await Promise.all([
-    getCreditSummary(supabase),
+    getCreditSummary(supabase, data.user.email),
     countPendingPurchases(data.user.email),
   ])
 

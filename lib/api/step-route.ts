@@ -3,7 +3,7 @@ import "server-only"
 import type { z } from "zod"
 import { requireAuth } from "@/lib/api/auth"
 import { handle, ok, parseBody } from "@/lib/api/http"
-import { chargeCredits, refundCredits, type CreditCharge } from "@/lib/credits/server"
+import { chargeCredits, hasUnlimitedCredits, refundCredits, type CreditCharge } from "@/lib/credits/server"
 import { getContent } from "@/lib/data/contents"
 import type { StepContext } from "@/lib/pipeline/steps"
 
@@ -15,7 +15,7 @@ export interface StepRouteOptions<B> {
 /**
  * AI 단계 Route Handler 팩토리.
  * 인증 → 바디 검증 → 콘텐츠 소유권 확인(RLS) → 크레딧 차감 → 단계 실행 → { data } 응답
- * 단계가 실패하면 refundOnFailure 인 차감은 되돌린다.
+ * 관리자는 차감을 건너뛴다. 단계가 실패하면 refundOnFailure 인 차감은 되돌린다.
  */
 export function createStepRoute<S extends z.ZodType<{ contentId: string }>, R>(
   schema: S,
@@ -29,7 +29,7 @@ export function createStepRoute<S extends z.ZodType<{ contentId: string }>, R>(
     await getContent(supabase, body.contentId)
     const ctx: StepContext = { supabase, userId: user.id, contentId: body.contentId }
 
-    const charge = options.credits?.(body) ?? null
+    const charge = hasUnlimitedCredits(user.email) ? null : (options.credits?.(body) ?? null)
     const charged = charge ? await chargeCredits(supabase, charge) : false
     try {
       return ok(await run(ctx, body))

@@ -46,6 +46,8 @@ export interface CreditSummary {
   monthly: number
   /** 유료 요금제 만료 시각. 무료면 null */
   planExpiresAt?: string | null
+  /** 관리자 계정: 차감하지 않으므로 잔액 대신 무제한으로 표시한다 */
+  unlimited: boolean
 }
 
 /**

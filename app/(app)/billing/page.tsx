@@ -32,8 +32,9 @@ const STATUS_VARIANT: Record<PurchaseStatus, "default" | "outline" | "secondary"
 
 export default async function BillingPage() {
   const supabase = await createClient()
+  const { data: userData } = await supabase.auth.getUser()
   const [credits, { data }] = await Promise.all([
-    getCreditSummary(supabase),
+    getCreditSummary(supabase, userData.user?.email),
     supabase
       .from("credit_purchase_requests")
       .select("id, product_label, amount_krw, credits, depositor_name, status, admin_note, created_at")
@@ -62,10 +63,12 @@ export default async function BillingPage() {
             </div>
             <div>
               <p className="text-muted-foreground">보유 크레딧</p>
-              <p className="text-lg font-semibold tabular-nums">{credits.balance.toLocaleString()}</p>
+              <p className="text-lg font-semibold tabular-nums">{credits.unlimited ? "무제한" : credits.balance.toLocaleString()}</p>
             </div>
             <p className="text-xs text-muted-foreground">
-              무료 요금제는 매달 1일 {PLANS.free.monthlyCredits} 크레딧까지 채워져요.
+              {credits.unlimited
+                ? "관리자 계정은 크레딧이 차감되지 않아요."
+                : `무료 요금제는 매달 1일 ${PLANS.free.monthlyCredits} 크레딧까지 채워져요.`}
             </p>
           </CardContent>
         </Card>

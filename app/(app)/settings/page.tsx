@@ -45,7 +45,7 @@ export default async function SettingsPage() {
   const appUrl = `${proto}://${host}`
 
   // 잔액 조회가 이번 달 지급을 먼저 처리하므로 원장 조회보다 앞서 실행한다
-  const credits = await getCreditSummary(supabase)
+  const credits = await getCreditSummary(supabase, userData.user?.email)
   const [{ data: profile }, { data: usage }, linkedBlogId, { data: extToken }, { data: ledger }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userData.user?.id ?? "").maybeSingle(),
     supabase
@@ -101,9 +101,11 @@ export default async function SettingsPage() {
             <CardContent className="grid gap-6 text-sm md:grid-cols-3">
               <div className="space-y-1">
                 <p className="text-muted-foreground">보유 크레딧</p>
-                <p className="text-3xl font-semibold tabular-nums">{credits.balance.toLocaleString()}</p>
+                <p className="text-3xl font-semibold tabular-nums">{credits.unlimited ? "무제한" : credits.balance.toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground">
-                  블로그 약 {Math.floor(credits.balance / CREDIT_COSTS.content).toLocaleString()}편 분량
+                  {credits.unlimited
+                    ? "관리자 계정은 크레딧이 차감되지 않습니다."
+                    : `블로그 약 ${Math.floor(credits.balance / CREDIT_COSTS.content).toLocaleString()}편 분량`}
                 </p>
               </div>
               <div className="space-y-2">
