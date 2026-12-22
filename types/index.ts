@@ -5,6 +5,7 @@
 export type {
   ProductAnalysis,
   KeywordAnalysis,
+  KeywordAnalysisDraft,
   SearchIntentType,
   ContentStrategy,
   TitleCandidate,

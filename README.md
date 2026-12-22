@@ -133,6 +133,7 @@ cp .env .env.local
 | `OPENAI_IMAGE_QUALITY` | – | `low` / `medium`(기본) / `high` |
 | `OPENAI_REASONING_EFFORT` | – | reasoning 모델 추론 강도, 기본 `low` |
 | `AI_MOCK_MODE` | – | `true` 면 키가 있어도 Mock Mode |
+| `NAVER_API_HUB_CLIENT_ID` / `NAVER_API_HUB_CLIENT_SECRET` | – | 둘 다 있으면 키워드 후보의 네이버 검색 비율을 비교 (아래 "키워드 비교" 참고) |
 
 ### 4. OpenAI API 설정
 
@@ -193,11 +194,17 @@ MVP 에는 포함하지 않았지만 다음을 고려해 API 를 분리했습니
 - 제목/본문/링크/이미지: `GET /api/contents/[id]/export` 한 번으로 모두 제공
 - SmartEditor 옆 사이드 패널에서 복사 편의 제공 (자동 로그인·자동 게시 매크로는 구현하지 않음)
 
-## 키워드 데이터 확장
+## 키워드 비교 (네이버 데이터랩)
 
-`lib/keywords/provider.ts` 의 `KeywordProvider` 인터페이스만 구현하면 됩니다.
-MVP 는 `AIKeywordProvider`(검색량 없음) 를 사용하며, `NaverKeywordProvider` 골격이 준비되어 있습니다.
-(`KEYWORD_PROVIDER=naver` + 네이버 검색광고 API 키)
+AI가 메인 키워드와 검색 의도가 같은 대안을 함께 만들고, 데이터랩 검색어 트렌드로 최대 5개를 비교해 최근 3개월 동안 더 많이 찾은 쪽을 메인 키워드로 씁니다.
+
+- 설정: 네이버 클라우드 콘솔 > NAVER API HUB > Application 등록에서 "검색어 트렌드"를 선택하고, 발급된 Client ID / Client Secret 을 환경 변수에 넣은 뒤 서버를 다시 시작합니다.
+- 수치는 후보 중 1위를 100으로 둔 상대값이며 실제 검색 횟수가 아닙니다.
+- 1.2배 이상 차이 날 때만 AI 추천을 바꿉니다. 사용자가 직접 지정한 키워드는 바꾸지 않고 비교 결과만 보여 줍니다.
+- 키가 없거나 조회에 실패하면 AI 추천으로 계속 진행합니다. 키워드 분석 1회에 1건을 호출합니다(월 한도 50,000건).
+- 네이버 검색광고 API(키워드 도구)와 블로그 검색 API 는 약관상 이 용도로 쓸 수 없어 연동하지 않습니다.
+
+다른 데이터를 붙이려면 `lib/keywords/provider.ts` 의 `KeywordProvider` 를 구현하세요. 선택 규칙은 `lib/keywords/select.ts` 에 있습니다.
 
 ## 참고
 

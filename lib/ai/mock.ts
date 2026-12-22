@@ -11,6 +11,7 @@ import type {
   ImageKind,
   ImagePromptPlan,
   KeywordAnalysis,
+  KeywordAnalysisDraft,
   ProductAnalysis,
   RegeneratedSection,
   ReviewResult,
@@ -43,11 +44,12 @@ export function mockProductAnalysis(facts: ProductFacts): ProductAnalysis {
   }
 }
 
-export function mockKeywordAnalysis(facts: ProductFacts, mainKeywordInput: string | null): KeywordAnalysis {
+export function mockKeywordAnalysis(facts: ProductFacts, mainKeywordInput: string | null): KeywordAnalysisDraft {
   const main = mainKeywordInput?.trim() || baseKeyword(facts)
   const root = main.replace(/\s*추천$/, "")
   return {
     mainKeyword: main,
+    alternativeKeywords: [`${root} 고르는 법`, `원룸 ${root}`, `${root} 비교`, `가성비 ${root}`],
     secondaryKeywords: [`${root} 고르는 법`, `${root} 비교`, `${root} 장단점`, `${root} 가격`],
     longtailKeywords: [
       `${root} 작은 방에 맞는 제품`,

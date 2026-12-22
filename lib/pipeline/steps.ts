@@ -27,7 +27,7 @@ import {
   blogDraftSchema,
   contentStrategySchema,
   imagePromptPlanSchema,
-  keywordAnalysisSchema,
+  keywordAnalysisDraftSchema,
   productAnalysisSchema,
   regeneratedSectionSchema,
   reviewEvaluationSchema,
@@ -46,6 +46,7 @@ import { lintContent, mergeIssues } from "@/lib/content/lint"
 import { findProductImage } from "@/lib/content/product-image"
 import { getContent, getProduct, getSections, loadContentBundle } from "@/lib/data/contents"
 import { getKeywordProvider } from "@/lib/keywords/provider"
+import { applyMainKeyword, selectMainKeyword } from "@/lib/keywords/select"
 import { PIPELINE_STEPS } from "@/types"
 import type {
   ContentImageRow,
@@ -222,10 +223,10 @@ export async function runKeywordAnalysis(ctx: StepContext): Promise<KeywordAnaly
     const facts = toProductFacts(product)
     const fixedKeyword = content.main_keyword_input?.trim() || null
 
-    const result = await generateStructured({
+    const draft = await generateStructured({
       ctx,
       action: "keyword_analysis",
-      schema: keywordAnalysisSchema,
+      schema: keywordAnalysisDraftSchema,
       schemaName: "keyword_analysis",
       prompt: createKeywordAnalysisPrompt({
         product: facts,
@@ -233,7 +234,6 @@ export async function runKeywordAnalysis(ctx: StepContext): Promise<KeywordAnaly
         contentType: content.content_type,
         mainKeywordInput: fixedKeyword,
         targetReader: content.target_reader,
-        externalMetrics: null,
       }),
       mock: () => mockKeywordAnalysis(facts, fixedKeyword),
       validate: (value) =>
@@ -241,15 +241,17 @@ export async function runKeywordAnalysis(ctx: StepContext): Promise<KeywordAnaly
           ? `mainKeyword 는 반드시 사용자가 지정한 "${fixedKeyword}" 여야 합니다.`
           : null,
     })
-    if (fixedKeyword) result.mainKeyword = fixedKeyword
+    if (fixedKeyword) draft.mainKeyword = fixedKeyword
 
-    // 외부 키워드 데이터 provider (MVP: AI provider — 정량 데이터 없음)
+    // AI 후보끼리 실제 검색 비율을 비교해 메인 키워드를 정한다. 사용자가 지정한 키워드는 바꾸지 않는다.
+    const { alternativeKeywords, ...analyzed } = draft
     const provider = getKeywordProvider()
-    const metrics = await provider.analyze(result.mainKeyword).catch((error: unknown) => ({
-      keyword: result.mainKeyword,
-      source: provider.name,
-      error: error instanceof Error ? error.message : String(error),
-    }))
+    const { mainKeyword, metrics } = await selectMainKeyword(provider, {
+      mainKeyword: analyzed.mainKeyword,
+      alternatives: alternativeKeywords,
+      fixed: fixedKeyword !== null,
+    })
+    const result = applyMainKeyword(analyzed, mainKeyword)
 
     const { data, error } = await ctx.supabase
       .from("keyword_analyses")
