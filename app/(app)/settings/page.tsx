@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { PageHeader } from "@/components/layout/page-header"
 import { BlogLinkForm } from "@/components/blog/blog-link-form"
 import { DEFAULT_DISCLOSURE } from "@/lib/constants"
+import { isAdminUser } from "@/lib/admin/auth"
 import { CREDIT_COSTS, CREDIT_REASON_LABELS, PLANS } from "@/lib/credits/plans"
 import { getCreditSummary } from "@/lib/credits/server"
 import { formatDateTime } from "@/lib/format-date"
@@ -45,7 +46,7 @@ export default async function SettingsPage() {
   const appUrl = `${proto}://${host}`
 
   // 잔액 조회가 이번 달 지급을 먼저 처리하므로 원장 조회보다 앞서 실행한다
-  const credits = await getCreditSummary(supabase, userData.user?.email)
+  const credits = await getCreditSummary(supabase, await isAdminUser(supabase, userData.user?.id))
   const [{ data: profile }, { data: usage }, linkedBlogId, { data: extToken }, { data: ledger }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", userData.user?.id ?? "").maybeSingle(),
     supabase

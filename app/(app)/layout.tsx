@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { AppSidebar, MobileNav } from "@/components/layout/app-sidebar"
 import { SetupRequired } from "@/components/layout/setup-required"
-import { countPendingPurchases, isAdminEmail } from "@/lib/admin/auth"
+import { countPendingPurchases, isAdminUser } from "@/lib/admin/auth"
 import { getCreditSummary } from "@/lib/credits/server"
 import { isAIMockMode, isSupabaseConfigured } from "@/lib/env"
 import { createClient } from "@/lib/supabase/server"
@@ -14,10 +14,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!data.user) redirect("/login")
 
   const mockMode = isAIMockMode()
-  const isAdmin = isAdminEmail(data.user.email)
+  const isAdmin = await isAdminUser(supabase, data.user.id)
   const [credits, pendingPurchases] = await Promise.all([
-    getCreditSummary(supabase, data.user.email),
-    countPendingPurchases(data.user.email),
+    getCreditSummary(supabase, isAdmin),
+    countPendingPurchases(isAdmin),
   ])
 
   return (

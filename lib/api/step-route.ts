@@ -1,9 +1,10 @@
 import "server-only"
 
 import type { z } from "zod"
+import { isAdminUser } from "@/lib/admin/auth"
 import { requireAuth } from "@/lib/api/auth"
 import { handle, ok, parseBody } from "@/lib/api/http"
-import { chargeCredits, hasUnlimitedCredits, refundCredits, type CreditCharge } from "@/lib/credits/server"
+import { chargeCredits, refundCredits, type CreditCharge } from "@/lib/credits/server"
 import { getContent } from "@/lib/data/contents"
 import type { StepContext } from "@/lib/pipeline/steps"
 
@@ -29,8 +30,8 @@ export function createStepRoute<S extends z.ZodType<{ contentId: string }>, R>(
     await getContent(supabase, body.contentId)
     const ctx: StepContext = { supabase, userId: user.id, contentId: body.contentId }
 
-    const charge = hasUnlimitedCredits(user.email) ? null : (options.credits?.(body) ?? null)
-    const charged = charge ? await chargeCredits(supabase, charge) : false
+    const charge = options.credits?.(body) ?? null
+    const charged = charge && !(await isAdminUser(supabase, user.id)) ? await chargeCredits(supabase, charge) : false
     try {
       return ok(await run(ctx, body))
     } catch (error) {

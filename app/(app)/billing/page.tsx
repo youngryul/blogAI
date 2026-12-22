@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { isAdminUser } from "@/lib/admin/auth"
 import { getDepositAccount } from "@/lib/credits/deposit"
 import { PLANS, PURCHASE_STATUS_LABELS, formatKrw, type PurchaseStatus } from "@/lib/credits/plans"
 import { getCreditSummary } from "@/lib/credits/server"
@@ -33,8 +34,9 @@ const STATUS_VARIANT: Record<PurchaseStatus, "default" | "outline" | "secondary"
 export default async function BillingPage() {
   const supabase = await createClient()
   const { data: userData } = await supabase.auth.getUser()
+  const isAdmin = await isAdminUser(supabase, userData.user?.id)
   const [credits, { data }] = await Promise.all([
-    getCreditSummary(supabase, userData.user?.email),
+    getCreditSummary(supabase, isAdmin),
     supabase
       .from("credit_purchase_requests")
       .select("id, product_label, amount_krw, credits, depositor_name, status, admin_note, created_at")
